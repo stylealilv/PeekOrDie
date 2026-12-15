@@ -26,7 +26,9 @@ public class GuardVision : MonoBehaviour
     private MeshFilter meshFilter;
     private MeshRenderer meshRenderer;
 
-    private GuardMovement guardMovement;
+    private GuardMovement patrolMovement;
+    private SuspiciousGuardMovement suspiciousMovement;
+
     private Mesh visionMesh;
 
     private Vector2 lastDirection = Vector2.up;
@@ -37,7 +39,11 @@ public class GuardVision : MonoBehaviour
         meshFilter = GetComponent<MeshFilter>();
         meshRenderer = GetComponent<MeshRenderer>();
 
-        guardMovement = GetComponentInParent<GuardMovement>();
+        patrolMovement =
+            GetComponentInParent<GuardMovement>();
+
+        suspiciousMovement =
+            GetComponentInParent<SuspiciousGuardMovement>();
 
         SetupLineRenderer();
         SetupMeshRenderer();
@@ -78,7 +84,6 @@ public class GuardVision : MonoBehaviour
 
         vertices[0] = Vector3.zero;
 
-        // Gán màu cho tất cả các đỉnh Mesh.
         for (int i = 0; i < pointCount; i++)
         {
             colors[i] = fillColor;
@@ -124,10 +129,16 @@ public class GuardVision : MonoBehaviour
 
     private void UpdateVisionDirection()
     {
-        if (guardMovement == null)
-            return;
+        Vector2 direction = Vector2.zero;
 
-        Vector2 direction = guardMovement.MoveDirection;
+        if (patrolMovement != null)
+        {
+            direction = patrolMovement.MoveDirection;
+        }
+        else if (suspiciousMovement != null)
+        {
+            direction = suspiciousMovement.MoveDirection;
+        }
 
         if (direction.sqrMagnitude > 0.0001f)
         {
