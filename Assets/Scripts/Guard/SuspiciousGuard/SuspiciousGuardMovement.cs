@@ -19,6 +19,12 @@ public class SuspiciousGuardMovement : MonoBehaviour
     [Header("Return Settings")]
     [SerializeField] private float returnSpeed = 2.5f;
 
+    [Header("Artifact Alert Speed Bonus")]
+    [SerializeField] private float investigateSpeedBonus = 0.5f;
+    [SerializeField] private float searchSpeedBonus = 0.5f;
+    [SerializeField] private float chaseSpeedBonus = 1f;
+    [SerializeField] private float returnSpeedBonus = 0.5f;
+
     private Rigidbody2D rb;
 
     private Vector2 initialPosition;
@@ -34,6 +40,7 @@ public class SuspiciousGuardMovement : MonoBehaviour
 
     private bool movingToPointB;
     private bool hasInitialized;
+    private bool artifactBoostApplied;
 
     public Vector2 MoveDirection { get; private set; } = Vector2.up;
 
@@ -41,8 +48,42 @@ public class SuspiciousGuardMovement : MonoBehaviour
     public bool IsSearching { get; private set; }
     public bool IsChasing { get; private set; }
     public bool IsReturning { get; private set; }
+    public bool IsLostSightSearching { get; private set; }
 
     public bool HasFinishedSearch { get; private set; }
+
+    private void OnEnable()
+    {
+        SecurityPuzzleManager.OnArtifactAcquiredGlobal +=
+            ApplyArtifactBoost;
+    }
+
+    private void OnDisable()
+    {
+        SecurityPuzzleManager.OnArtifactAcquiredGlobal -=
+            ApplyArtifactBoost;
+    }
+
+    private void ApplyArtifactBoost()
+    {
+        if (artifactBoostApplied)
+            return;
+
+        investigateSpeed += investigateSpeedBonus;
+        searchSpeed += searchSpeedBonus;
+        chaseSpeed += chaseSpeedBonus;
+        returnSpeed += returnSpeedBonus;
+
+        artifactBoostApplied = true;
+
+        Debug.Log(
+            $"[{name}] Artifact Alert! " +
+            $"Investigate: {investigateSpeed}, " +
+            $"Search: {searchSpeed}, " +
+            $"Chase: {chaseSpeed}, " +
+            $"Return: {returnSpeed}"
+        );
+    }
 
     private void Awake()
     {
@@ -59,7 +100,7 @@ public class SuspiciousGuardMovement : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (!hasInitialized)
+        if (!hasInitialized || IsLostSightSearching)
             return;
 
         if (IsReturning)
@@ -86,11 +127,32 @@ public class SuspiciousGuardMovement : MonoBehaviour
         }
     }
 
+    public void BeginLostSightSearch()
+    {
+        if (IsReturning)
+            return;
+
+        IsChasing = false;
+        IsInvestigating = false;
+        IsSearching = false;
+
+        HasFinishedSearch = false;
+        chaseTarget = null;
+
+        IsLostSightSearching = true;
+    }
+
+    public void EndLostSightSearch()
+    {
+        IsLostSightSearching = false;
+    }
+
     public void StartInvestigation(Vector2 noisePosition)
     {
         if (IsReturning)
             return;
 
+        IsLostSightSearching = false;
         IsChasing = false;
         IsSearching = false;
         IsInvestigating = true;
@@ -113,10 +175,8 @@ public class SuspiciousGuardMovement : MonoBehaviour
 
     private void MoveToInvestigationPosition()
     {
-        Vector2 currentPosition = rb.position;
-
         float distance = Vector2.Distance(
-            currentPosition,
+            rb.position,
             investigationPosition
         );
 
@@ -172,6 +232,7 @@ public class SuspiciousGuardMovement : MonoBehaviour
         if (IsReturning || target == null)
             return;
 
+        IsLostSightSearching = false;
         IsInvestigating = false;
         IsSearching = false;
         IsChasing = true;
@@ -196,12 +257,10 @@ public class SuspiciousGuardMovement : MonoBehaviour
 
         MoveTowards(chaseTarget.position, chaseSpeed);
 
-        Vector2 commandedDirection = MoveDirection;
-
         Debug.Log(
             $"[CHASE DIRECTION] " +
             $"TargetDirection: {targetDirection} | " +
-            $"CommandedDirection: {commandedDirection} | " +
+            $"CommandedDirection: {MoveDirection} | " +
             $"Guard: {previousPosition}"
         );
     }
@@ -211,6 +270,7 @@ public class SuspiciousGuardMovement : MonoBehaviour
         if (IsReturning)
             return;
 
+        IsLostSightSearching = false;
         IsInvestigating = false;
         IsSearching = false;
         IsChasing = false;
@@ -261,15 +321,12 @@ public class SuspiciousGuardMovement : MonoBehaviour
         );
 
         UpdateMoveDirection(newPosition - currentPosition);
-
         rb.MovePosition(newPosition);
     }
 
     private void UpdateMoveDirection(Vector2 movement)
     {
         if (movement.sqrMagnitude > 0.0001f)
-        {
             MoveDirection = movement.normalized;
-        }
     }
 }

@@ -17,11 +17,63 @@ public class SuspiciousGuardDetection : MonoBehaviour
     [SerializeField] private float distanceTolerance = 0.02f;
     [SerializeField] private float angleTolerance = 1f;
 
+    [Header("Artifact Alert Vision Bonus")]
+    [SerializeField] private float detectionDistanceBonus = 1f;
+    [SerializeField] private float detectionAngleBonus = 20f;
+
+    [Header("Lost Sight Search")]
+    [SerializeField] private float sweepAngle = 30f;
+    [SerializeField] private float sweepDuration = 0.35f;
+
     private float detectionTimer;
+    private float sweepTimer;
+
+    private Quaternion originalVisionRotation;
+    private bool isSweeping;
+    private bool artifactBoostApplied;
 
     public bool IsPlayerDetected { get; private set; }
     public bool IsPlayerInsideDetectionArea { get; private set; }
     public bool IsVisionBlocked { get; private set; }
+
+    public bool IsPlayerVisible =>
+        IsPlayerInsideDetectionArea && !IsVisionBlocked;
+
+    private void OnEnable()
+    {
+        SecurityPuzzleManager.OnArtifactAcquiredGlobal +=
+            ApplyArtifactBoost;
+    }
+
+    private void OnDisable()
+    {
+        SecurityPuzzleManager.OnArtifactAcquiredGlobal -=
+            ApplyArtifactBoost;
+
+        EndSearchSweep();
+    }
+
+    private void ApplyArtifactBoost()
+    {
+        if (artifactBoostApplied)
+            return;
+
+        detectionDistance += detectionDistanceBonus;
+
+        detectionAngle = Mathf.Clamp(
+            detectionAngle + detectionAngleBonus,
+            0f,
+            360f
+        );
+
+        artifactBoostApplied = true;
+
+        Debug.Log(
+            $"[{name}] Vision Boost! " +
+            $"Distance: {detectionDistance}, " +
+            $"Angle: {detectionAngle}"
+        );
+    }
 
     private void Start()
     {
@@ -47,12 +99,18 @@ public class SuspiciousGuardDetection : MonoBehaviour
             );
 
             enabled = false;
+            return;
         }
+
+        originalVisionRotation = visionCone.localRotation;
     }
 
     private void Update()
     {
         CheckPlayerDetection();
+
+        if (isSweeping)
+            UpdateSearchSweep();
     }
 
     private void CheckPlayerDetection()
@@ -83,19 +141,48 @@ public class SuspiciousGuardDetection : MonoBehaviour
         {
             IsPlayerDetected = true;
 
-            Debug.Log(
-                "SuspiciousGuard: ĐÃ PHÁT HIỆN PLAYER!"
-            );
+            Debug.Log("SuspiciousGuard: ĐÃ PHÁT HIỆN PLAYER!");
         }
+    }
+
+    public void BeginSearchSweep()
+    {
+        if (isSweeping)
+            return;
+
+        isSweeping = true;
+        sweepTimer = 0f;
+
+        originalVisionRotation = visionCone.localRotation;
+    }
+
+    public void EndSearchSweep()
+    {
+        isSweeping = false;
+        sweepTimer = 0f;
+
+        if (visionCone != null)
+            visionCone.localRotation = originalVisionRotation;
+    }
+
+    private void UpdateSearchSweep()
+    {
+        sweepTimer += Time.deltaTime;
+
+        float angle = Mathf.Sin(
+            (sweepTimer / Mathf.Max(sweepDuration, 0.01f)) *
+            Mathf.PI * 2f
+        ) * sweepAngle;
+
+        visionCone.localRotation =
+            originalVisionRotation *
+            Quaternion.Euler(0f, 0f, angle);
     }
 
     private bool IsInsideDetectionArea()
     {
         Vector2 origin = visionCone.position;
-
-        Vector2 closestPoint =
-            playerCollider.ClosestPoint(origin);
-
+        Vector2 closestPoint = playerCollider.ClosestPoint(origin);
         Vector2 direction = closestPoint - origin;
 
         float distance = direction.magnitude;
@@ -117,10 +204,7 @@ public class SuspiciousGuardDetection : MonoBehaviour
     private bool CheckVisionObstacle()
     {
         Vector2 origin = visionCone.position;
-
-        Vector2 target =
-            playerCollider.ClosestPoint(origin);
-
+        Vector2 target = playerCollider.ClosestPoint(origin);
         Vector2 direction = target - origin;
 
         float distance = direction.magnitude;
@@ -143,15 +227,11 @@ public class SuspiciousGuardDetection : MonoBehaviour
 
             if (hitTransform == transform ||
                 hitTransform.IsChildOf(transform))
-            {
                 continue;
-            }
 
             if (hitTransform == player ||
                 hitTransform.IsChildOf(player))
-            {
                 continue;
-            }
 
             VisionObstacle obstacle =
                 hit.collider.GetComponentInParent<VisionObstacle>();
@@ -168,19 +248,5 @@ public class SuspiciousGuardDetection : MonoBehaviour
         detectionTimer = 0f;
         IsPlayerDetected = false;
         IsVisionBlocked = false;
-    }
-
-    private void OnDrawGizmosSelected()
-    {
-        Transform origin = visionCone != null
-            ? visionCone
-            : transform;
-
-        Gizmos.color = Color.yellow;
-
-        Gizmos.DrawWireSphere(
-            origin.position,
-            detectionDistance
-        );
     }
 }

@@ -13,6 +13,7 @@ public class SuspiciousGuardController : MonoBehaviour
         Investigate,
         Search,
         Chase,
+        LostSightSearch,
         Return
     }
 
@@ -20,7 +21,7 @@ public class SuspiciousGuardController : MonoBehaviour
     [SerializeField] private Transform player;
 
     [Header("Lost Sight Settings")]
-    [SerializeField] private float lostSightReturnDelay = 3f;
+    [SerializeField] private float lostSightSearchDuration = 0.35f;
 
     private SuspiciousGuardMovement guardMovement;
     private SuspiciousGuardDetection guardDetection;
@@ -29,21 +30,14 @@ public class SuspiciousGuardController : MonoBehaviour
 
     private GuardState currentState = GuardState.Idle;
 
-    private float lostSightTimer;
+    private float lostSightSearchTimer;
 
     private void Awake()
     {
-        guardMovement =
-            GetComponent<SuspiciousGuardMovement>();
-
-        guardDetection =
-            GetComponent<SuspiciousGuardDetection>();
-
-        guardHearing =
-            GetComponent<GuardHearing>();
-
-        guardAlertUI =
-            GetComponent<GuardAlertUI>();
+        guardMovement = GetComponent<SuspiciousGuardMovement>();
+        guardDetection = GetComponent<SuspiciousGuardDetection>();
+        guardHearing = GetComponent<GuardHearing>();
+        guardAlertUI = GetComponent<GuardAlertUI>();
     }
 
     private void Start()
@@ -66,6 +60,19 @@ public class SuspiciousGuardController : MonoBehaviour
 
     private void Update()
     {
+        // Phát hiện Player ở mọi trạng thái, ngoại trừ Chase.
+        if (currentState != GuardState.Chase &&
+            currentState != GuardState.LostSightSearch &&
+            guardDetection.IsPlayerDetected)
+        {
+            lostSightSearchTimer = 0f;
+
+            guardMovement.StartChasing(player);
+
+            ChangeState(GuardState.Chase);
+            return;
+        }
+
         switch (currentState)
         {
             case GuardState.Idle:
@@ -82,6 +89,10 @@ public class SuspiciousGuardController : MonoBehaviour
 
             case GuardState.Chase:
                 HandleChaseState();
+                break;
+
+            case GuardState.LostSightSearch:
+                HandleLostSightSearchState();
                 break;
 
             case GuardState.Return:
@@ -101,13 +112,6 @@ public class SuspiciousGuardController : MonoBehaviour
 
     private void HandleInvestigateState()
     {
-        if (guardDetection.IsPlayerDetected)
-        {
-            guardMovement.StartChasing(player);
-            ChangeState(GuardState.Chase);
-            return;
-        }
-
         if (guardHearing.TryGetHeardNoise(out Vector2 noisePosition))
         {
             guardMovement.StartInvestigation(noisePosition);
@@ -121,13 +125,6 @@ public class SuspiciousGuardController : MonoBehaviour
 
     private void HandleSearchState()
     {
-        if (guardDetection.IsPlayerDetected)
-        {
-            guardMovement.StartChasing(player);
-            ChangeState(GuardState.Chase);
-            return;
-        }
-
         if (guardHearing.TryGetHeardNoise(out Vector2 noisePosition))
         {
             guardMovement.StartInvestigation(noisePosition);
@@ -147,50 +144,72 @@ public class SuspiciousGuardController : MonoBehaviour
         // Bỏ qua tiếng động trong lúc Chase.
         guardHearing.TryGetHeardNoise(out _);
 
-        // Player ra ngoài góc hoặc khoảng cách quét.
-        if (!guardDetection.IsPlayerInsideDetectionArea)
+        if (guardMovement.IsReturning)
         {
-            ReturnToOrigin();
+            ChangeState(GuardState.Return);
             return;
         }
 
-        // Player bị vật cản che khuất.
+        // Player bị tường che khuất.
         if (guardDetection.IsVisionBlocked)
         {
-            lostSightTimer += Time.deltaTime;
+            BeginLostSightSearch();
+        }
+    }
 
-            if (lostSightTimer >= lostSightReturnDelay)
-            {
-                Debug.Log(
-                    "SuspiciousGuard: Mất dấu Player quá lâu. RETURN!"
-                );
+    private void BeginLostSightSearch()
+    {
+        lostSightSearchTimer = 0f;
 
-                ReturnToOrigin();
-            }
+        guardMovement.BeginLostSightSearch();
+        guardDetection.BeginSearchSweep();
 
+        ChangeState(GuardState.LostSightSearch);
+
+        Debug.Log("[SuspiciousGuard] Mất dấu Player. SEARCH!");
+    }
+
+    private void HandleLostSightSearchState()
+    {
+        // Player xuất hiện lại trong tầm nhìn.
+        if (guardDetection.IsPlayerVisible)
+        {
+            EndLostSightSearch();
+
+            guardMovement.StartChasing(player);
+
+            ChangeState(GuardState.Chase);
             return;
         }
 
-        // Không bị che nữa: hủy bộ đếm.
-        lostSightTimer = 0f;
+        lostSightSearchTimer += Time.deltaTime;
+
+        if (lostSightSearchTimer >= lostSightSearchDuration)
+        {
+            EndLostSightSearch();
+
+            guardMovement.BeginReturnToOrigin();
+
+            ChangeState(GuardState.Return);
+
+            Debug.Log("[SuspiciousGuard] Không tìm thấy Player. RETURN!");
+        }
     }
 
-    private void ReturnToOrigin()
+    private void EndLostSightSearch()
     {
-        lostSightTimer = 0f;
+        guardDetection.EndSearchSweep();
+        guardMovement.EndLostSightSearch();
 
-        guardMovement.BeginReturnToOrigin();
-        ChangeState(GuardState.Return);
+        lostSightSearchTimer = 0f;
     }
 
     private void HandleReturnState()
     {
-        // Bỏ qua tiếng động trong lúc Return.
         guardHearing.TryGetHeardNoise(out _);
 
         if (!guardMovement.IsReturning)
         {
-            lostSightTimer = 0f;
             ChangeState(GuardState.Idle);
         }
     }
@@ -204,9 +223,7 @@ public class SuspiciousGuardController : MonoBehaviour
 
         UpdateAlert();
 
-        Debug.Log(
-            $"SuspiciousGuard State: {currentState}"
-        );
+        Debug.Log($"SuspiciousGuard State: {currentState}");
     }
 
     private void UpdateAlert()
@@ -215,23 +232,27 @@ public class SuspiciousGuardController : MonoBehaviour
         {
             case GuardState.Idle:
             case GuardState.Return:
-                guardAlertUI.SetAlertState(
-                    GuardAlertState.None
-                );
+                guardAlertUI.SetAlertState(GuardAlertState.None);
                 break;
 
             case GuardState.Investigate:
             case GuardState.Search:
-                guardAlertUI.SetAlertState(
-                    GuardAlertState.Suspicious
-                );
+            case GuardState.LostSightSearch:
+                guardAlertUI.SetAlertState(GuardAlertState.Suspicious);
                 break;
 
             case GuardState.Chase:
-                guardAlertUI.SetAlertState(
-                    GuardAlertState.Chase
-                );
+                guardAlertUI.SetAlertState(GuardAlertState.Chase);
                 break;
         }
+    }
+
+    private void OnDisable()
+    {
+        if (guardDetection != null)
+            guardDetection.EndSearchSweep();
+
+        if (guardMovement != null)
+            guardMovement.EndLostSightSearch();
     }
 }

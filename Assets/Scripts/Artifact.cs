@@ -7,6 +7,7 @@ public class Artifact : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private SecurityPuzzleManager puzzleManager;
+    [SerializeField] private MissionUI missionUI;
 
     private Collider2D artifactCollider;
 
@@ -27,6 +28,17 @@ public class Artifact : MonoBehaviour
         {
             Debug.LogError(
                 "Artifact: Chưa gán SecurityPuzzleManager!",
+                this
+            );
+
+            enabled = false;
+            return;
+        }
+
+        if (missionUI == null)
+        {
+            Debug.LogError(
+                "Artifact: Chưa gán MissionUI!",
                 this
             );
 
@@ -52,7 +64,8 @@ public class Artifact : MonoBehaviour
 
         isCollected = true;
 
-        // Ẩn toàn bộ hình ảnh của cổ vật.
+        missionUI.HideInteractionPrompt(this);
+
         SpriteRenderer[] renderers =
             GetComponentsInChildren<SpriteRenderer>(true);
 
@@ -68,20 +81,28 @@ public class Artifact : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (IsPlayer(other))
-        {
-            playerColliders.Add(other);
+        if (!IsPlayer(other) || isCollected)
+            return;
 
-            if (!isCollected)
-            {
-                Debug.Log("Nhấn E để lấy cổ vật.");
-            }
-        }
+        playerColliders.Add(other);
+
+        missionUI.ShowInteractionPrompt(
+            this,
+            "Press E to collect artifact"
+        );
     }
 
     private void OnTriggerExit2D(Collider2D other)
     {
+        if (!IsPlayer(other))
+            return;
+
         playerColliders.Remove(other);
+
+        if (playerColliders.Count == 0)
+        {
+            missionUI.HideInteractionPrompt(this);
+        }
     }
 
     private bool IsPlayer(Collider2D other)
@@ -92,5 +113,13 @@ public class Artifact : MonoBehaviour
         }
 
         return other.transform.root.CompareTag("Player");
+    }
+
+    private void OnDisable()
+    {
+        if (missionUI != null)
+            missionUI.HideInteractionPrompt(this);
+
+        playerColliders.Clear();
     }
 }

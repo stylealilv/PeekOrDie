@@ -17,6 +17,7 @@ public class CircuitBreaker : MonoBehaviour
 
     [Header("References")]
     [SerializeField] private SecurityPuzzleManager puzzleManager;
+    [SerializeField] private MissionUI missionUI;
 
     private readonly HashSet<Collider2D> playerColliders =
         new HashSet<Collider2D>();
@@ -32,6 +33,17 @@ public class CircuitBreaker : MonoBehaviour
         {
             Debug.LogError(
                 $"{gameObject.name}: Chưa gán SecurityPuzzleManager!",
+                this
+            );
+
+            enabled = false;
+            return;
+        }
+
+        if (missionUI == null)
+        {
+            Debug.LogError(
+                $"{gameObject.name}: Chưa gán MissionUI!",
                 this
             );
 
@@ -70,19 +82,28 @@ public class CircuitBreaker : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (IsPlayer(other))
-        {
-            playerColliders.Add(other);
+        if (!IsPlayer(other))
+            return;
 
-            Debug.Log(
-                $"Đã đến gần {gameObject.name}. Nhấn E để tương tác."
-            );
-        }
+        playerColliders.Add(other);
+
+        missionUI.ShowInteractionPrompt(
+            this,
+            "Press E to interact"
+        );
     }
 
     private void OnTriggerExit2D(Collider2D other)
     {
+        if (!IsPlayer(other))
+            return;
+
         playerColliders.Remove(other);
+
+        if (playerColliders.Count == 0)
+        {
+            missionUI.HideInteractionPrompt(this);
+        }
     }
 
     private bool IsPlayer(Collider2D other)
@@ -91,5 +112,13 @@ public class CircuitBreaker : MonoBehaviour
                other.transform.root.CompareTag("Player") ||
                (other.attachedRigidbody != null &&
                 other.attachedRigidbody.CompareTag("Player"));
+    }
+
+    private void OnDisable()
+    {
+        if (missionUI != null)
+            missionUI.HideInteractionPrompt(this);
+
+        playerColliders.Clear();
     }
 }

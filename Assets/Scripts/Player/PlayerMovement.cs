@@ -23,26 +23,35 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
-        // Nhận input di chuyển
+        // Nhận input di chuyển.
         movementInput.x = Input.GetAxisRaw("Horizontal");
         movementInput.y = Input.GetAxisRaw("Vertical");
 
         movementInput = movementInput.normalized;
 
-        // Nhấn Ctrl để bật/tắt Crouch
+        // Nhấn Ctrl để bật/tắt Crouch.
         if (Input.GetKeyDown(KeyCode.LeftControl) ||
             Input.GetKeyDown(KeyCode.RightControl))
         {
             IsCrouching = !IsCrouching;
         }
 
-        // Kiểm tra di chuyển
+        // Kiểm tra di chuyển.
         IsMoving = movementInput.sqrMagnitude > 0f;
 
-        // Chỉ chạy khi không Crouch
-        IsRunning = !IsCrouching &&
-                    IsMoving &&
-                    Input.GetKey(KeyCode.LeftShift);
+        // Giữ Shift: tự động thoát Crouch và chạy nhanh.
+        bool isHoldingShift =
+            Input.GetKey(KeyCode.LeftShift) ||
+            Input.GetKey(KeyCode.RightShift);
+
+        if (isHoldingShift)
+        {
+            IsCrouching = false;
+        }
+
+        IsRunning = isHoldingShift &&
+                    !IsCrouching &&
+                    IsMoving;
     }
 
     private void FixedUpdate()

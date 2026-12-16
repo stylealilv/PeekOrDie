@@ -15,18 +15,56 @@ public class GuardMovement : MonoBehaviour
     [Header("Return Settings")]
     [SerializeField] private float returnSpeed = 2.5f;
 
+    [Header("Artifact Alert Speed Bonus")]
+    [SerializeField] private float patrolSpeedBonus = 0.5f;
+    [SerializeField] private float chaseSpeedBonus = 1f;
+    [SerializeField] private float returnSpeedBonus = 0.5f;
+
     private Rigidbody2D rb;
     private Vector2[] waypointPositions;
 
-    private int currentWaypointIndex = 0;
-    private int returnWaypointIndex = 0;
-    private int direction = 1;
+    private int currentWaypointIndex;
+    private int returnWaypointIndex;
 
     private Transform chaseTarget;
+
+    private bool artifactBoostApplied;
 
     public Vector2 MoveDirection { get; private set; }
     public bool IsChasing { get; private set; }
     public bool IsReturning { get; private set; }
+    public bool IsSearching { get; private set; }
+
+    private void OnEnable()
+    {
+        SecurityPuzzleManager.OnArtifactAcquiredGlobal +=
+            ApplyArtifactBoost;
+    }
+
+    private void OnDisable()
+    {
+        SecurityPuzzleManager.OnArtifactAcquiredGlobal -=
+            ApplyArtifactBoost;
+    }
+
+    private void ApplyArtifactBoost()
+    {
+        if (artifactBoostApplied)
+            return;
+
+        patrolSpeed += patrolSpeedBonus;
+        chaseSpeed += chaseSpeedBonus;
+        returnSpeed += returnSpeedBonus;
+
+        artifactBoostApplied = true;
+
+        Debug.Log(
+            $"[{name}] Artifact Alert! " +
+            $"Patrol: {patrolSpeed}, " +
+            $"Chase: {chaseSpeed}, " +
+            $"Return: {returnSpeed}"
+        );
+    }
 
     private void Awake()
     {
@@ -57,11 +95,13 @@ public class GuardMovement : MonoBehaviour
         }
 
         currentWaypointIndex = 0;
-        direction = 1;
     }
 
     private void FixedUpdate()
     {
+        if (IsSearching)
+            return;
+
         if (IsReturning)
         {
             MoveToPatrolWaypoint();
@@ -75,6 +115,11 @@ public class GuardMovement : MonoBehaviour
         }
 
         MoveToWaypoint();
+    }
+
+    public void SetSearching(bool searching)
+    {
+        IsSearching = searching;
     }
 
     public void SetChasing(bool isChasing, Transform target)
@@ -98,23 +143,30 @@ public class GuardMovement : MonoBehaviour
         );
 
         UpdateMoveDirection(newPosition - currentPosition);
-
         rb.MovePosition(newPosition);
     }
 
-    // Được gọi khi Guard chạm ReturnZone.
     public void OnReturnZoneReached()
     {
         if (!IsChasing || IsReturning)
             return;
 
-        IsChasing = false;
-        IsReturning = true;
-        chaseTarget = null;
-
-        FindNearestWaypoint();
+        BeginReturnToNearestWaypoint();
 
         Debug.Log("Guard: Chạm ReturnZone, quay về khu vực tuần tra!");
+    }
+
+    public void BeginReturnToNearestWaypoint()
+    {
+        if (IsReturning)
+            return;
+
+        IsSearching = false;
+        IsChasing = false;
+        chaseTarget = null;
+        IsReturning = true;
+
+        FindNearestWaypoint();
     }
 
     private void FindNearestWaypoint()
@@ -141,27 +193,14 @@ public class GuardMovement : MonoBehaviour
         Vector2 currentPosition = rb.position;
         Vector2 targetPosition = waypointPositions[returnWaypointIndex];
 
-        float distance = Vector2.Distance(
-            currentPosition,
-            targetPosition
-        );
-
-        if (distance <= arrivalDistance)
+        if (Vector2.Distance(currentPosition, targetPosition) <= arrivalDistance)
         {
             rb.MovePosition(targetPosition);
 
             IsReturning = false;
             currentWaypointIndex = returnWaypointIndex;
 
-            // Nếu đang ở đầu hoặc cuối tuyến tuần tra,
-            // điều chỉnh hướng để không đi ra ngoài tuyến.
-            if (currentWaypointIndex == 0)
-                direction = 1;
-            else if (currentWaypointIndex == waypointPositions.Length - 1)
-                direction = -1;
-
             Debug.Log("Guard: Đã về Waypoint, tiếp tục PATROL!");
-
             return;
         }
 
@@ -172,7 +211,6 @@ public class GuardMovement : MonoBehaviour
         );
 
         UpdateMoveDirection(newPosition - currentPosition);
-
         rb.MovePosition(newPosition);
     }
 
@@ -194,31 +232,20 @@ public class GuardMovement : MonoBehaviour
         );
 
         UpdateMoveDirection(newPosition - currentPosition);
-
         rb.MovePosition(newPosition);
     }
 
     private void UpdateMoveDirection(Vector2 movement)
     {
         if (movement.sqrMagnitude > 0.0001f)
-        {
             MoveDirection = movement.normalized;
-        }
     }
 
     private void ChangeWaypoint()
     {
-        currentWaypointIndex += direction;
+        currentWaypointIndex++;
 
-        if (currentWaypointIndex >= waypointPositions.Length - 1)
-        {
-            currentWaypointIndex = waypointPositions.Length - 1;
-            direction = -1;
-        }
-        else if (currentWaypointIndex <= 0)
-        {
+        if (currentWaypointIndex >= waypointPositions.Length)
             currentWaypointIndex = 0;
-            direction = 1;
-        }
     }
 }

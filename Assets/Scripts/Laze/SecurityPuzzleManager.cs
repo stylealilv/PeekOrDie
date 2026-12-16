@@ -1,4 +1,5 @@
 ﻿
+using System;
 using UnityEngine;
 
 public enum SecurityPuzzleState
@@ -26,6 +27,12 @@ public class SecurityPuzzleManager : MonoBehaviour
 
     public SecurityPuzzleState CurrentState => currentState;
 
+    public event Action OnArtifactAcquired;
+    public event Action OnMissionCompleted;
+
+    // Sự kiện chung cho tất cả Guard trong scene.
+    public static event Action OnArtifactAcquiredGlobal;
+
     private void Start()
     {
         if (laserDoor1 == null ||
@@ -42,7 +49,6 @@ public class SecurityPuzzleManager : MonoBehaviour
             return;
         }
 
-        // Ban đầu cả 4 Laser đều bật.
         SetDoors(true, true, true, true);
 
         currentState = SecurityPuzzleState.Initial;
@@ -50,8 +56,6 @@ public class SecurityPuzzleManager : MonoBehaviour
         Debug.Log("Puzzle: INITIAL");
     }
 
-    // CẦU DAO 1:
-    // Tắt Laser 1 và 2 để mở đường vào phòng.
     public void UseBreaker1()
     {
         if (currentState != SecurityPuzzleState.Initial)
@@ -60,7 +64,6 @@ public class SecurityPuzzleManager : MonoBehaviour
             return;
         }
 
-        // Giữ nguyên trạng thái Laser 3 và Laser 4.
         SetDoors(
             false,
             false,
@@ -75,12 +78,8 @@ public class SecurityPuzzleManager : MonoBehaviour
         );
     }
 
-    // CẦU DAO 2:
-    // Lần 1: Bật Laser 1, 2 và tắt Laser 3.
-    // Lần 2: Tắt Laser 1, 2 và bật Laser 3.
     public void UseBreaker2()
     {
-        // Lần sử dụng thứ nhất.
         if (currentState == SecurityPuzzleState.EnterRoom)
         {
             SetDoors(
@@ -93,14 +92,12 @@ public class SecurityPuzzleManager : MonoBehaviour
             currentState = SecurityPuzzleState.ArtifactAccess;
 
             Debug.Log(
-                "Cầu dao 2 lần 1: " +
-                "Laser 1 và 2 ON, Laser 3 OFF."
+                "Cầu dao 2 lần 1: Laser 1 và 2 ON, Laser 3 OFF."
             );
 
             return;
         }
 
-        // Lần sử dụng thứ hai sau khi lấy cổ vật.
         if (currentState == SecurityPuzzleState.ArtifactAcquired)
         {
             SetDoors(
@@ -113,8 +110,7 @@ public class SecurityPuzzleManager : MonoBehaviour
             currentState = SecurityPuzzleState.Escape;
 
             Debug.Log(
-                "Cầu dao 2 lần 2: " +
-                "Laser 1 và 2 OFF, Laser 3 ON. Hãy đến Extract!"
+                "Cầu dao 2 lần 2: Laser 1 và 2 OFF, Laser 3 ON. Hãy đến Extract!"
             );
 
             return;
@@ -125,8 +121,6 @@ public class SecurityPuzzleManager : MonoBehaviour
         );
     }
 
-    // CẦU DAO 3:
-    // Bật/tắt Laser 4 độc lập, có thể sử dụng nhiều lần.
     public void UseBreaker3()
     {
         bool newState = !laserDoor4.IsActive;
@@ -138,8 +132,6 @@ public class SecurityPuzzleManager : MonoBehaviour
         );
     }
 
-    // Thu thập cổ vật.
-    // Không bắt buộc phải theo đúng trạng thái của các Laser.
     public bool TryAcquireArtifact()
     {
         if (currentState == SecurityPuzzleState.ArtifactAcquired ||
@@ -152,12 +144,17 @@ public class SecurityPuzzleManager : MonoBehaviour
 
         currentState = SecurityPuzzleState.ArtifactAcquired;
 
-        Debug.Log("Đã lấy cổ vật!");
+        Debug.Log("Đã lấy cổ vật! Tất cả Guard được tăng cường.");
+
+        // Giữ nguyên sự kiện cũ dành cho MissionUI.
+        OnArtifactAcquired?.Invoke();
+
+        // Phát tín hiệu tăng cường cho toàn bộ Guard.
+        OnArtifactAcquiredGlobal?.Invoke();
 
         return true;
     }
 
-    // Chỉ cần đã lấy cổ vật và chạm Extract là thắng.
     public bool TryCompleteMission()
     {
         if (currentState != SecurityPuzzleState.ArtifactAcquired &&
@@ -173,6 +170,8 @@ public class SecurityPuzzleManager : MonoBehaviour
         currentState = SecurityPuzzleState.Completed;
 
         Debug.Log("MISSION COMPLETED!");
+
+        OnMissionCompleted?.Invoke();
 
         return true;
     }

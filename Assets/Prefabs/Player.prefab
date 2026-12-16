@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 3629277135654085095}
   - component: {fileID: 269878308602964967}
   - component: {fileID: 1197866789848638034}
+  - component: {fileID: 1286052337563223754}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -29,13 +30,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2047974797691773447}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: 0.009623278, w: 0.9999537}
-  m_LocalPosition: {x: -0.2924, y: -4.8708, z: 0}
-  m_LocalScale: {x: 0.33737826, y: 0.28631264, z: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0.0018275032, w: 0.9999984}
+  m_LocalPosition: {x: -0.1056, y: -4.7237, z: 0}
+  m_LocalScale: {x: 0.46156722, y: 0.38483283, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 1.103}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: -0.209}
 --- !u!212 &7587576631114392906
 SpriteRenderer:
   serializedVersion: 3
@@ -85,7 +86,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
+  m_Sprite: {fileID: 2903848411162822477, guid: b4fc8029638e545698c1d10bb521aaee, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -187,5 +188,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ad3eff9b8aca4f40b98997b2c29200c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerNoise
-  noiseRadius: 5
+  noiseRadius: 10
   footstepInterval: 0.5
+--- !u!114 &1286052337563223754
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2047974797691773447}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 756df351d22c0864fb68431c10e6c31b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerLose

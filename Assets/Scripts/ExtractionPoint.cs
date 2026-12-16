@@ -6,6 +6,7 @@ public class ExtractionPoint : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private SecurityPuzzleManager puzzleManager;
+    [SerializeField] private MissionUI missionUI;
 
     private bool isCompleted;
 
@@ -24,6 +25,7 @@ public class ExtractionPoint : MonoBehaviour
             );
 
             enabled = false;
+            return;
         }
     }
 
@@ -36,9 +38,25 @@ public class ExtractionPoint : MonoBehaviour
         {
             isCompleted = true;
 
+            if (GameOverManager.Instance != null)
+            {
+                GameOverManager.Instance.ShowVictory();
+            }
+            else
+            {
+                Debug.LogError(
+                    "ExtractionPoint: Không tìm thấy GameOverManager!"
+                );
+            }
+
             Debug.Log(
                 "EXTRACT SUCCESS! Nhiệm vụ hoàn thành."
             );
+        }
+        else
+        {
+            if (missionUI != null)
+                missionUI.ShowExitIncomplete();
         }
     }
 
