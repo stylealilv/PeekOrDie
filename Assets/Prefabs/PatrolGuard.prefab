@@ -291,7 +291,7 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: -0.044180155, y: -0.2189573}
+  m_Offset: {x: 0.018862247, y: -0.2366879}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0, y: 0}
@@ -301,7 +301,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 0.585937, y: 0.62686205}
+  m_Size: {x: 0.42045116, y: 0.59140086}
   m_EdgeRadius: 0
 --- !u!114 &9001597196508577542
 MonoBehaviour:
@@ -391,6 +391,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuardPathfinder
   grid: {fileID: 0}
+  maxSnapDistance: 0.75
 --- !u!1 &6099967730831062090
 GameObject:
   m_ObjectHideFlags: 0
