@@ -202,6 +202,7 @@ GameObject:
   - component: {fileID: 8138301040709385811}
   - component: {fileID: 1340723329989368345}
   - component: {fileID: 4406778560959194959}
+  - component: {fileID: 4544567294377575471}
   m_Layer: 6
   m_Name: PatrolGuard
   m_TagString: Guard
@@ -377,6 +378,19 @@ MonoBehaviour:
   alertRenderer: {fileID: 8134046597122141714}
   suspiciousSprite: {fileID: 2132091424694217246, guid: 62afae32e6b61c04f9958e6bb892b482, type: 3}
   chaseSprite: {fileID: -5654065137694105707, guid: d16e457c4e44433489158961bd9c1b22, type: 3}
+--- !u!114 &4544567294377575471
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5343184845549424903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 064b70c166b09d4449de21aa4cbb48a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuardPathfinder
+  grid: {fileID: 0}
 --- !u!1 &6099967730831062090
 GameObject:
   m_ObjectHideFlags: 0

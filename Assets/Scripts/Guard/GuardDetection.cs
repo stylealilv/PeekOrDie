@@ -30,12 +30,16 @@ public class GuardDetection : MonoBehaviour
     private float sweepTimer;
 
     private Quaternion originalVisionRotation;
+
     private bool isSweeping;
     private bool artifactBoostApplied;
 
     public bool IsPlayerDetected { get; private set; }
+
     public bool IsPlayerInsideDetectionArea { get; private set; }
+
     public bool IsVisionBlocked { get; private set; }
+
     public bool IsConfirmingPlayer { get; private set; }
 
     public bool IsPlayerVisible =>
@@ -61,6 +65,7 @@ public class GuardDetection : MonoBehaviour
             return;
 
         detectionDistance += detectionDistanceBonus;
+
         detectionAngle = Mathf.Clamp(
             detectionAngle + detectionAngleBonus,
             0f,
@@ -68,12 +73,6 @@ public class GuardDetection : MonoBehaviour
         );
 
         artifactBoostApplied = true;
-
-        Debug.Log(
-            $"[{name}] Vision Boost! " +
-            $"Distance: {detectionDistance}, " +
-            $"Angle: {detectionAngle}"
-        );
     }
 
     private void Start()
@@ -141,20 +140,19 @@ public class GuardDetection : MonoBehaviour
         }
 
         IsConfirmingPlayer = true;
+
         detectionTimer += Time.deltaTime;
 
         if (detectionTimer >= detectionDelay)
         {
             IsPlayerDetected = true;
             IsConfirmingPlayer = false;
-
-            Debug.Log("Guard: ĐÃ PHÁT HIỆN PLAYER!");
         }
     }
 
     public void BeginSearchSweep()
     {
-        if (isSweeping)
+        if (isSweeping || visionCone == null)
             return;
 
         isSweeping = true;
@@ -169,11 +167,16 @@ public class GuardDetection : MonoBehaviour
         sweepTimer = 0f;
 
         if (visionCone != null)
+        {
             visionCone.localRotation = originalVisionRotation;
+        }
     }
 
     private void UpdateSearchSweep()
     {
+        if (visionCone == null)
+            return;
+
         sweepTimer += Time.deltaTime;
 
         float angle = Mathf.Sin(
@@ -188,8 +191,14 @@ public class GuardDetection : MonoBehaviour
 
     private bool IsInsideDetectionArea()
     {
+        if (playerCollider == null || visionCone == null)
+            return false;
+
         Vector2 origin = visionCone.position;
-        Vector2 closestPoint = playerCollider.ClosestPoint(origin);
+
+        Vector2 closestPoint =
+            playerCollider.ClosestPoint(origin);
+
         Vector2 direction = closestPoint - origin;
 
         float distance = direction.magnitude;
@@ -210,8 +219,13 @@ public class GuardDetection : MonoBehaviour
 
     private bool CheckVisionObstacle()
     {
+        if (visionCone == null || playerCollider == null)
+            return false;
+
         Vector2 origin = visionCone.position;
+
         Vector2 target = playerCollider.ClosestPoint(origin);
+
         Vector2 direction = target - origin;
 
         float distance = direction.magnitude;
@@ -232,19 +246,30 @@ public class GuardDetection : MonoBehaviour
 
             Transform hitTransform = hit.collider.transform;
 
+            // Bỏ qua Collider của chính Guard.
             if (hitTransform == transform ||
                 hitTransform.IsChildOf(transform))
+            {
                 continue;
+            }
 
-            if (hitTransform == player ||
+            // Bỏ qua Player.
+            if (hit.collider == playerCollider ||
+                hitTransform == player ||
                 hitTransform.IsChildOf(player))
+            {
                 continue;
+            }
 
+            // Chỉ vật cản có VisionObstacle và BlocksVision
+            // mới chặn tầm nhìn.
             VisionObstacle obstacle =
                 hit.collider.GetComponentInParent<VisionObstacle>();
 
             if (obstacle != null && obstacle.BlocksVision)
+            {
                 return true;
+            }
         }
 
         return false;
@@ -253,6 +278,7 @@ public class GuardDetection : MonoBehaviour
     private void ResetDetection()
     {
         detectionTimer = 0f;
+
         IsPlayerDetected = false;
         IsVisionBlocked = false;
         IsConfirmingPlayer = false;

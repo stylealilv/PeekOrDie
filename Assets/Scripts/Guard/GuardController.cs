@@ -46,11 +46,11 @@ public class GuardController : MonoBehaviour
         }
 
         currentState = GuardState.Patrol;
+
         guardMovement.SetChasing(false, null);
+        guardMovement.SetSearching(false);
 
         UpdateAlert();
-
-        Debug.Log("Guard State: PATROL");
     }
 
     private void Update()
@@ -81,17 +81,18 @@ public class GuardController : MonoBehaviour
     {
         if (waitForPlayerToLeaveVision)
         {
-            if (!guardDetection.IsPlayerDetected)
+            if (!guardDetection.IsPlayerVisible)
             {
                 waitForPlayerToLeaveVision = false;
-                Debug.Log("Guard: Player đã rời tầm nhìn!");
             }
 
             return;
         }
 
         if (guardDetection.IsPlayerDetected)
+        {
             ChangeState(GuardState.Chase);
+        }
     }
 
     private void HandleChaseState()
@@ -102,7 +103,9 @@ public class GuardController : MonoBehaviour
             return;
         }
 
-        if (guardDetection.IsVisionBlocked)
+        // Mất tầm nhìn dù do tường che hay Player đi ra ngoài
+        // detection area đều phải bắt đầu Search.
+        if (!guardDetection.IsPlayerVisible)
         {
             BeginLostSightSearch();
         }
@@ -118,17 +121,14 @@ public class GuardController : MonoBehaviour
         guardDetection.BeginSearchSweep();
 
         ChangeState(GuardState.Search);
-
-        Debug.Log("Guard: Mất dấu Player, bắt đầu tìm kiếm!");
     }
 
     private void HandleSearchState()
     {
-        // Player xuất hiện lại: Chase ngay.
+        // Nếu nhìn thấy Player trở lại thì Chase.
         if (guardDetection.IsPlayerVisible)
         {
             EndLostSightSearch();
-
             ChangeState(GuardState.Chase);
             return;
         }
@@ -142,15 +142,15 @@ public class GuardController : MonoBehaviour
             guardMovement.BeginReturnToNearestWaypoint();
 
             ChangeState(GuardState.Return);
-
-            Debug.Log("Guard: Không tìm thấy Player. RETURN!");
         }
     }
 
     private void EndLostSightSearch()
     {
         guardDetection.EndSearchSweep();
+
         guardMovement.SetSearching(false);
+
         lostSightSearchTimer = 0f;
     }
 
@@ -159,7 +159,7 @@ public class GuardController : MonoBehaviour
         if (!guardMovement.IsReturning)
         {
             waitForPlayerToLeaveVision =
-                guardDetection.IsPlayerDetected;
+                guardDetection.IsPlayerVisible;
 
             ChangeState(GuardState.Patrol);
         }
@@ -176,21 +176,18 @@ public class GuardController : MonoBehaviour
         {
             case GuardState.Patrol:
                 guardMovement.SetChasing(false, null);
-                Debug.Log("Guard State: PATROL");
+                guardMovement.SetSearching(false);
                 break;
 
             case GuardState.Chase:
                 guardMovement.SetSearching(false);
                 guardMovement.SetChasing(true, player);
-                Debug.Log("Guard State: CHASE");
                 break;
 
             case GuardState.Search:
-                Debug.Log("Guard State: SEARCH");
                 break;
 
             case GuardState.Return:
-                Debug.Log("Guard State: RETURN");
                 break;
         }
 
