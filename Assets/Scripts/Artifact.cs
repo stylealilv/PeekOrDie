@@ -88,7 +88,7 @@ public class Artifact : MonoBehaviour
 
         missionUI.ShowInteractionPrompt(
             this,
-            "Press E to collect artifact"
+            "Nhấn E để lấy cổ vật"
         );
     }
 

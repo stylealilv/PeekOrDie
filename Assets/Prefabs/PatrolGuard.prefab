@@ -315,6 +315,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e13185e5f5c62a4b8340f9acbcfac2c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuardMovement
+  pathfinder: {fileID: 4544567294377575471}
   waypoints:
   - {fileID: 1748806700041512455}
   - {fileID: 3265216450458388156}
@@ -325,6 +326,8 @@ MonoBehaviour:
   patrolSpeedBonus: 0.5
   chaseSpeedBonus: 0.5
   returnSpeedBonus: 0.5
+  repathInterval: 0.35
+  targetMoveThreshold: 0.4
 --- !u!114 &8138301040709385811
 MonoBehaviour:
   m_ObjectHideFlags: 0

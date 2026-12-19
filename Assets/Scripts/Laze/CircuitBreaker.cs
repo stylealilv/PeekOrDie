@@ -89,7 +89,7 @@ public class CircuitBreaker : MonoBehaviour
 
         missionUI.ShowInteractionPrompt(
             this,
-            "Press E to interact"
+            "Nhấn E để tương tác với cầu dao"
         );
     }
 

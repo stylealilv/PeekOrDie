@@ -36,6 +36,15 @@ public class GameOverManager : MonoBehaviour
         isGameOver = false;
     }
 
+    private void Update()
+    {
+        // Chỉ cho phép nhấn R khi game đã kết thúc.
+        if (isGameOver && Input.GetKeyDown(KeyCode.R))
+        {
+            RestartGame();
+        }
+    }
+
     // Kích hoạt khi Player thua.
     public void GameOver()
     {
