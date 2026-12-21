@@ -22,6 +22,10 @@ public class GuardVision : MonoBehaviour
     private Color fillColor =
         new Color(1f, 0.9f, 0.3f, 0.25f);
 
+    [Header("Lost Sight Search")]
+    [SerializeField] private float sweepAngle = 30f;
+    [SerializeField] private float sweepDuration = 0.35f;
+
     private LineRenderer lineRenderer;
     private MeshFilter meshFilter;
     private MeshRenderer meshRenderer;
@@ -32,6 +36,10 @@ public class GuardVision : MonoBehaviour
     private Mesh visionMesh;
 
     private Vector2 lastDirection = Vector2.up;
+    private Vector2 lostSightBaseDirection = Vector2.up;
+
+    private bool isLostSightSweeping;
+    private float sweepTimer;
 
     private void Awake()
     {
@@ -47,6 +55,7 @@ public class GuardVision : MonoBehaviour
 
         SetupLineRenderer();
         SetupMeshRenderer();
+
         CreateVisionMesh();
     }
 
@@ -69,17 +78,32 @@ public class GuardVision : MonoBehaviour
         meshRenderer.sortingOrder = 1;
     }
 
+    // Tạo Mesh dựa trên visionDistance và visionAngle hiện tại.
     private void CreateVisionMesh()
     {
+        // Hủy Mesh cũ trước khi tạo Mesh mới.
+        if (visionMesh != null)
+        {
+            if (meshFilter != null && meshFilter.sharedMesh == visionMesh)
+            {
+                meshFilter.sharedMesh = null;
+            }
+
+            Destroy(visionMesh);
+            visionMesh = null;
+        }
+
         visionMesh = new Mesh();
         visionMesh.name = "GuardVisionMesh";
 
-        meshFilter.mesh = visionMesh;
+        meshFilter.sharedMesh = visionMesh;
 
-        int pointCount = segments + 2;
+        int safeSegments = Mathf.Max(segments, 1);
+
+        int pointCount = safeSegments + 2;
 
         Vector3[] vertices = new Vector3[pointCount];
-        int[] triangles = new int[segments * 3];
+        int[] triangles = new int[safeSegments * 3];
         Color[] colors = new Color[pointCount];
 
         vertices[0] = Vector3.zero;
@@ -91,10 +115,10 @@ public class GuardVision : MonoBehaviour
 
         float halfAngle = visionAngle / 2f;
 
-        for (int i = 0; i <= segments; i++)
+        for (int i = 0; i <= safeSegments; i++)
         {
             float angle = -halfAngle +
-                (visionAngle / segments) * i;
+                (visionAngle / safeSegments) * i;
 
             float radian = angle * Mathf.Deg2Rad;
 
@@ -105,7 +129,7 @@ public class GuardVision : MonoBehaviour
             );
         }
 
-        for (int i = 0; i < segments; i++)
+        for (int i = 0; i < safeSegments; i++)
         {
             int triangleIndex = i * 3;
 
@@ -122,36 +146,133 @@ public class GuardVision : MonoBehaviour
         visionMesh.RecalculateNormals();
     }
 
+    // Nhận thông số mới từ GuardDetection.
+    // Mesh được cập nhật ngay trong lần gọi hàm này.
+    public void UpdateVision(float newDistance, float newAngle)
+    {
+        visionDistance = Mathf.Max(0f, newDistance);
+
+        visionAngle = Mathf.Clamp(
+            newAngle,
+            0f,
+            360f
+        );
+
+        CreateVisionMesh();
+
+        Debug.Log(
+            $"[{name}] Vision Updated! " +
+            $"Distance: {visionDistance}, " +
+            $"Angle: {visionAngle}"
+        );
+    }
+
     private void Update()
     {
-        UpdateVisionDirection();
+        if (isLostSightSweeping)
+        {
+            UpdateLostSightSweep();
+        }
+        else
+        {
+            UpdateVisionDirection();
+        }
     }
 
     private void UpdateVisionDirection()
     {
-        Vector2 direction = Vector2.zero;
-
-        if (patrolMovement != null)
-        {
-            direction = patrolMovement.MoveDirection;
-        }
-        else if (suspiciousMovement != null)
-        {
-            direction = suspiciousMovement.MoveDirection;
-        }
+        Vector2 direction = GetMovementDirection();
 
         if (direction.sqrMagnitude > 0.0001f)
         {
             lastDirection = direction.normalized;
         }
 
-        float angle = Mathf.Atan2(
-            lastDirection.y,
-            lastDirection.x
+        ApplyVisionDirection(lastDirection, 0f);
+    }
+
+    private Vector2 GetMovementDirection()
+    {
+        if (suspiciousMovement != null)
+        {
+            return suspiciousMovement.MoveDirection;
+        }
+
+        if (patrolMovement != null)
+        {
+            return patrolMovement.MoveDirection;
+        }
+
+        return lastDirection;
+    }
+
+    public void BeginLostSightSweep()
+    {
+        // Chỉ cho phép SuspiciousGuard sử dụng LostSightSweep.
+        if (suspiciousMovement == null || isLostSightSweeping)
+            return;
+
+        Vector2 movementDirection = GetMovementDirection();
+
+        if (movementDirection.sqrMagnitude > 0.0001f)
+        {
+            lostSightBaseDirection =
+                movementDirection.normalized;
+        }
+        else
+        {
+            lostSightBaseDirection = lastDirection;
+        }
+
+        isLostSightSweeping = true;
+        sweepTimer = 0f;
+
+        ApplyVisionDirection(lostSightBaseDirection, 0f);
+    }
+
+    public void EndLostSightSweep()
+    {
+        isLostSightSweeping = false;
+        sweepTimer = 0f;
+
+        ApplyVisionDirection(GetMovementDirection(), 0f);
+    }
+
+    private void UpdateLostSightSweep()
+    {
+        sweepTimer += Time.deltaTime;
+
+        float duration = Mathf.Max(sweepDuration, 0.01f);
+
+        float angle = Mathf.Sin(
+            (sweepTimer / duration) * Mathf.PI * 2f
+        ) * sweepAngle;
+
+        ApplyVisionDirection(
+            lostSightBaseDirection,
+            angle
+        );
+    }
+
+    private void ApplyVisionDirection(
+        Vector2 baseDirection,
+        float offsetAngle
+    )
+    {
+        if (baseDirection.sqrMagnitude < 0.0001f)
+            return;
+
+        float baseAngle = Mathf.Atan2(
+            baseDirection.y,
+            baseDirection.x
         ) * Mathf.Rad2Deg - 90f;
 
         transform.localRotation =
-            Quaternion.Euler(0f, 0f, angle);
+            Quaternion.Euler(
+                0f,
+                0f,
+                baseAngle + offsetAngle
+            );
     }
 
     private void OnDestroy()

@@ -18,12 +18,10 @@ public class LaserDoor : MonoBehaviour
         laserRenderer = GetComponent<SpriteRenderer>();
         laserCollider = GetComponent<Collider2D>();
 
-        // Cửa Laser phải chặn đường đi, không phải Trigger.
+        // Laser phải chặn đường đi, không phải Trigger.
         laserCollider.isTrigger = false;
-    }
 
-    private void Start()
-    {
+        // Khởi tạo trạng thái ngay trong Awake.
         SetLaserActive(startsActive);
     }
 

@@ -34,6 +34,8 @@ public class GuardDetection : MonoBehaviour
     private bool isSweeping;
     private bool artifactBoostApplied;
 
+    private GuardVision guardVision;
+
     public bool IsPlayerDetected { get; private set; }
 
     public bool IsPlayerInsideDetectionArea { get; private set; }
@@ -73,6 +75,15 @@ public class GuardDetection : MonoBehaviour
         );
 
         artifactBoostApplied = true;
+
+        // Cập nhật hình ảnh VisionCone ngay lập tức.
+        UpdateVisionVisual();
+
+        Debug.Log(
+            $"[{name}] Artifact Vision Boost! " +
+            $"Distance: {detectionDistance}, " +
+            $"Angle: {detectionAngle}"
+        );
     }
 
     private void Start()
@@ -103,6 +114,22 @@ public class GuardDetection : MonoBehaviour
         }
 
         originalVisionRotation = visionCone.localRotation;
+
+        // Lấy GuardVision trên GameObject VisionCone.
+        guardVision = visionCone.GetComponent<GuardVision>();
+
+        if (guardVision == null)
+        {
+            Debug.LogWarning(
+                "GuardDetection: Không tìm thấy GuardVision trên VisionCone!",
+                this
+            );
+        }
+        else
+        {
+            // Đồng bộ kích thước ban đầu.
+            UpdateVisionVisual();
+        }
     }
 
     private void Update()
@@ -111,6 +138,22 @@ public class GuardDetection : MonoBehaviour
 
         if (isSweeping)
             UpdateSearchSweep();
+    }
+
+    private void UpdateVisionVisual()
+    {
+        if (guardVision == null && visionCone != null)
+        {
+            guardVision = visionCone.GetComponent<GuardVision>();
+        }
+
+        if (guardVision == null)
+            return;
+
+        guardVision.UpdateVision(
+            detectionDistance,
+            detectionAngle
+        );
     }
 
     private void CheckPlayerDetection()

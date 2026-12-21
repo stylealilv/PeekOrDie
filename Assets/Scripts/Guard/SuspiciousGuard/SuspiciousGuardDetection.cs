@@ -21,16 +21,10 @@ public class SuspiciousGuardDetection : MonoBehaviour
     [SerializeField] private float detectionDistanceBonus = 1f;
     [SerializeField] private float detectionAngleBonus = 20f;
 
-    [Header("Lost Sight Search")]
-    [SerializeField] private float sweepAngle = 30f;
-    [SerializeField] private float sweepDuration = 0.35f;
-
     private float detectionTimer;
-    private float sweepTimer;
-
-    private Quaternion originalVisionRotation;
-    private bool isSweeping;
     private bool artifactBoostApplied;
+
+    private GuardVision guardVision;
 
     public bool IsPlayerDetected { get; private set; }
     public bool IsPlayerInsideDetectionArea { get; private set; }
@@ -49,8 +43,6 @@ public class SuspiciousGuardDetection : MonoBehaviour
     {
         SecurityPuzzleManager.OnArtifactAcquiredGlobal -=
             ApplyArtifactBoost;
-
-        EndSearchSweep();
     }
 
     private void ApplyArtifactBoost()
@@ -67,6 +59,9 @@ public class SuspiciousGuardDetection : MonoBehaviour
         );
 
         artifactBoostApplied = true;
+
+        // Cập nhật hình ảnh VisionCone ngay lập tức.
+        UpdateVisionVisual();
 
         Debug.Log(
             $"[{name}] Vision Boost! " +
@@ -102,15 +97,42 @@ public class SuspiciousGuardDetection : MonoBehaviour
             return;
         }
 
-        originalVisionRotation = visionCone.localRotation;
+        // Lấy GuardVision trên GameObject VisionCone.
+        guardVision = visionCone.GetComponent<GuardVision>();
+
+        if (guardVision == null)
+        {
+            Debug.LogWarning(
+                "SuspiciousGuardDetection: Không tìm thấy GuardVision trên VisionCone!",
+                this
+            );
+        }
+        else
+        {
+            // Đồng bộ kích thước ban đầu.
+            UpdateVisionVisual();
+        }
     }
 
     private void Update()
     {
         CheckPlayerDetection();
+    }
 
-        if (isSweeping)
-            UpdateSearchSweep();
+    private void UpdateVisionVisual()
+    {
+        if (guardVision == null && visionCone != null)
+        {
+            guardVision = visionCone.GetComponent<GuardVision>();
+        }
+
+        if (guardVision == null)
+            return;
+
+        guardVision.UpdateVision(
+            detectionDistance,
+            detectionAngle
+        );
     }
 
     private void CheckPlayerDetection()
@@ -145,42 +167,11 @@ public class SuspiciousGuardDetection : MonoBehaviour
         }
     }
 
-    public void BeginSearchSweep()
-    {
-        if (isSweeping)
-            return;
-
-        isSweeping = true;
-        sweepTimer = 0f;
-
-        originalVisionRotation = visionCone.localRotation;
-    }
-
-    public void EndSearchSweep()
-    {
-        isSweeping = false;
-        sweepTimer = 0f;
-
-        if (visionCone != null)
-            visionCone.localRotation = originalVisionRotation;
-    }
-
-    private void UpdateSearchSweep()
-    {
-        sweepTimer += Time.deltaTime;
-
-        float angle = Mathf.Sin(
-            (sweepTimer / Mathf.Max(sweepDuration, 0.01f)) *
-            Mathf.PI * 2f
-        ) * sweepAngle;
-
-        visionCone.localRotation =
-            originalVisionRotation *
-            Quaternion.Euler(0f, 0f, angle);
-    }
-
     private bool IsInsideDetectionArea()
     {
+        if (visionCone == null || playerCollider == null)
+            return false;
+
         Vector2 origin = visionCone.position;
         Vector2 closestPoint = playerCollider.ClosestPoint(origin);
         Vector2 direction = closestPoint - origin;
@@ -203,6 +194,9 @@ public class SuspiciousGuardDetection : MonoBehaviour
 
     private bool CheckVisionObstacle()
     {
+        if (visionCone == null || playerCollider == null)
+            return false;
+
         Vector2 origin = visionCone.position;
         Vector2 target = playerCollider.ClosestPoint(origin);
         Vector2 direction = target - origin;
@@ -229,7 +223,8 @@ public class SuspiciousGuardDetection : MonoBehaviour
                 hitTransform.IsChildOf(transform))
                 continue;
 
-            if (hitTransform == player ||
+            if (hit.collider == playerCollider ||
+                hitTransform == player ||
                 hitTransform.IsChildOf(player))
                 continue;
 

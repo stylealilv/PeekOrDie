@@ -2,22 +2,19 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum CircuitBreakerType
-{
-    Breaker1,
-    Breaker2,
-    Breaker3
-}
-
 [RequireComponent(typeof(Collider2D))]
+[RequireComponent(typeof(SpriteRenderer))]
 public class CircuitBreaker : MonoBehaviour
 {
-    [Header("Breaker Settings")]
-    [SerializeField] private CircuitBreakerType breakerType;
-
-    [Header("References")]
-    [SerializeField] private SecurityPuzzleManager puzzleManager;
+    [Header("Breaker References")]
+    [SerializeField] private LaserDoor laserDoor;
     [SerializeField] private MissionUI missionUI;
+
+    [Header("Breaker Sprites")]
+    [SerializeField] private Sprite closedSprite;
+    [SerializeField] private Sprite openSprite;
+
+    private SpriteRenderer breakerRenderer;
 
     private readonly HashSet<Collider2D> playerColliders =
         new HashSet<Collider2D>();
@@ -25,14 +22,16 @@ public class CircuitBreaker : MonoBehaviour
     private void Awake()
     {
         GetComponent<Collider2D>().isTrigger = true;
+
+        breakerRenderer = GetComponent<SpriteRenderer>();
     }
 
     private void Start()
     {
-        if (puzzleManager == null)
+        if (laserDoor == null)
         {
             Debug.LogError(
-                $"{gameObject.name}: Chưa gán SecurityPuzzleManager!",
+                $"{gameObject.name}: Chưa gán Laser Door!",
                 this
             );
 
@@ -48,7 +47,21 @@ public class CircuitBreaker : MonoBehaviour
             );
 
             enabled = false;
+            return;
         }
+
+        if (closedSprite == null || openSprite == null)
+        {
+            Debug.LogError(
+                $"{gameObject.name}: Chưa gán đủ Closed Sprite và Open Sprite!",
+                this
+            );
+
+            enabled = false;
+            return;
+        }
+
+        UpdateBreakerSprite();
     }
 
     private void Update()
@@ -64,20 +77,30 @@ public class CircuitBreaker : MonoBehaviour
 
     private void Interact()
     {
-        switch (breakerType)
-        {
-            case CircuitBreakerType.Breaker1:
-                puzzleManager.UseBreaker1();
-                break;
+        if (laserDoor == null)
+            return;
 
-            case CircuitBreakerType.Breaker2:
-                puzzleManager.UseBreaker2();
-                break;
+        bool newLaserState = !laserDoor.IsActive;
 
-            case CircuitBreakerType.Breaker3:
-                puzzleManager.UseBreaker3();
-                break;
-        }
+        laserDoor.SetLaserActive(newLaserState);
+
+        UpdateBreakerSprite();
+
+        Debug.Log(
+            $"{gameObject.name}: " +
+            $"Laser {laserDoor.gameObject.name} " +
+            $"{(newLaserState ? "ON" : "OFF")}"
+        );
+    }
+
+    private void UpdateBreakerSprite()
+    {
+        if (laserDoor == null || breakerRenderer == null)
+            return;
+
+        breakerRenderer.sprite = laserDoor.IsActive
+            ? closedSprite
+            : openSprite;
     }
 
     private void OnTriggerEnter2D(Collider2D other)
@@ -87,10 +110,13 @@ public class CircuitBreaker : MonoBehaviour
 
         playerColliders.Add(other);
 
-        missionUI.ShowInteractionPrompt(
-            this,
-            "Nhấn E để tương tác với cầu dao"
-        );
+        if (missionUI != null)
+        {
+            missionUI.ShowInteractionPrompt(
+                this,
+                "Nhấn E để tương tác với cầu dao"
+            );
+        }
     }
 
     private void OnTriggerExit2D(Collider2D other)
@@ -100,7 +126,7 @@ public class CircuitBreaker : MonoBehaviour
 
         playerColliders.Remove(other);
 
-        if (playerColliders.Count == 0)
+        if (playerColliders.Count == 0 && missionUI != null)
         {
             missionUI.HideInteractionPrompt(this);
         }
@@ -117,7 +143,9 @@ public class CircuitBreaker : MonoBehaviour
     private void OnDisable()
     {
         if (missionUI != null)
+        {
             missionUI.HideInteractionPrompt(this);
+        }
 
         playerColliders.Clear();
     }

@@ -27,6 +27,7 @@ public class SuspiciousGuardController : MonoBehaviour
     private SuspiciousGuardDetection guardDetection;
     private GuardHearing guardHearing;
     private GuardAlertUI guardAlertUI;
+    private GuardVision guardVision;
 
     private GuardState currentState = GuardState.Idle;
 
@@ -38,6 +39,9 @@ public class SuspiciousGuardController : MonoBehaviour
         guardDetection = GetComponent<SuspiciousGuardDetection>();
         guardHearing = GetComponent<GuardHearing>();
         guardAlertUI = GetComponent<GuardAlertUI>();
+
+        guardVision =
+            GetComponentInChildren<GuardVision>(true);
     }
 
     private void Start()
@@ -46,6 +50,17 @@ public class SuspiciousGuardController : MonoBehaviour
         {
             Debug.LogError(
                 "SuspiciousGuardController: Chưa gán Player!",
+                this
+            );
+
+            enabled = false;
+            return;
+        }
+
+        if (guardVision == null)
+        {
+            Debug.LogError(
+                "SuspiciousGuardController: Không tìm thấy GuardVision trong các object con!",
                 this
             );
 
@@ -162,7 +177,8 @@ public class SuspiciousGuardController : MonoBehaviour
         lostSightSearchTimer = 0f;
 
         guardMovement.BeginLostSightSearch();
-        guardDetection.BeginSearchSweep();
+
+        guardVision.BeginLostSightSweep();
 
         ChangeState(GuardState.LostSightSearch);
 
@@ -198,7 +214,8 @@ public class SuspiciousGuardController : MonoBehaviour
 
     private void EndLostSightSearch()
     {
-        guardDetection.EndSearchSweep();
+        guardVision.EndLostSightSweep();
+
         guardMovement.EndLostSightSearch();
 
         lostSightSearchTimer = 0f;
@@ -249,8 +266,8 @@ public class SuspiciousGuardController : MonoBehaviour
 
     private void OnDisable()
     {
-        if (guardDetection != null)
-            guardDetection.EndSearchSweep();
+        if (guardVision != null)
+            guardVision.EndLostSightSweep();
 
         if (guardMovement != null)
             guardMovement.EndLostSightSearch();
