@@ -16,6 +16,8 @@ public class Artifact : MonoBehaviour
 
     private bool isCollected;
 
+    public bool IsCollected => isCollected;
+
     private void Awake()
     {
         artifactCollider = GetComponent<Collider2D>();
@@ -64,19 +66,40 @@ public class Artifact : MonoBehaviour
 
         isCollected = true;
 
-        missionUI.HideInteractionPrompt(this);
+        ApplyCollectedVisual();
 
+        if (missionUI != null)
+            missionUI.HideInteractionPrompt(this);
+
+        Debug.Log("Artifact: Đã thu thập cổ vật!");
+    }
+
+    public void RestoreCollectedState(bool collected)
+    {
+        isCollected = collected;
+        ApplyCollectedVisual();
+
+        if (collected)
+        {
+            playerColliders.Clear();
+
+            if (missionUI != null)
+                missionUI.HideInteractionPrompt(this);
+        }
+    }
+
+    private void ApplyCollectedVisual()
+    {
         SpriteRenderer[] renderers =
             GetComponentsInChildren<SpriteRenderer>(true);
 
         foreach (SpriteRenderer sprite in renderers)
         {
-            sprite.enabled = false;
+            sprite.enabled = !isCollected;
         }
 
-        artifactCollider.enabled = false;
-
-        Debug.Log("Artifact: Đã thu thập cổ vật!");
+        if (artifactCollider != null)
+            artifactCollider.enabled = !isCollected;
     }
 
     private void OnTriggerEnter2D(Collider2D other)
@@ -86,10 +109,13 @@ public class Artifact : MonoBehaviour
 
         playerColliders.Add(other);
 
-        missionUI.ShowInteractionPrompt(
-            this,
-            "Nhấn E để lấy cổ vật"
-        );
+        if (missionUI != null)
+        {
+            missionUI.ShowInteractionPrompt(
+                this,
+                "Nhấn E để lấy cổ vật"
+            );
+        }
     }
 
     private void OnTriggerExit2D(Collider2D other)
@@ -99,18 +125,14 @@ public class Artifact : MonoBehaviour
 
         playerColliders.Remove(other);
 
-        if (playerColliders.Count == 0)
-        {
+        if (playerColliders.Count == 0 && missionUI != null)
             missionUI.HideInteractionPrompt(this);
-        }
     }
 
     private bool IsPlayer(Collider2D other)
     {
         if (other.attachedRigidbody != null)
-        {
             return other.attachedRigidbody.CompareTag("Player");
-        }
 
         return other.transform.root.CompareTag("Player");
     }

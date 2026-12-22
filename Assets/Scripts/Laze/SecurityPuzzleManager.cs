@@ -24,14 +24,11 @@ public class SecurityPuzzleManager : MonoBehaviour
     public event Action OnArtifactAcquired;
     public event Action OnMissionCompleted;
 
-    // Sự kiện chung cho tất cả Guard trong scene.
     public static event Action OnArtifactAcquiredGlobal;
 
     private void Start()
     {
-        currentState = SecurityPuzzleState.Initial;
-
-        Debug.Log("Puzzle: INITIAL");
+        Debug.Log($"Puzzle: {currentState}");
     }
 
     public bool TryAcquireArtifact()
@@ -48,10 +45,7 @@ public class SecurityPuzzleManager : MonoBehaviour
 
         Debug.Log("Đã lấy cổ vật! Tất cả Guard được tăng cường.");
 
-        // Giữ nguyên sự kiện dành cho MissionUI.
         OnArtifactAcquired?.Invoke();
-
-        // Phát tín hiệu tăng cường cho toàn bộ Guard.
         OnArtifactAcquiredGlobal?.Invoke();
 
         return true;
@@ -76,5 +70,22 @@ public class SecurityPuzzleManager : MonoBehaviour
         OnMissionCompleted?.Invoke();
 
         return true;
+    }
+
+    public void RestoreState(int savedState)
+    {
+        if (!Enum.IsDefined(
+            typeof(SecurityPuzzleState),
+            savedState))
+        {
+            Debug.LogWarning(
+                $"Puzzle: Trạng thái Save không hợp lệ: {savedState}"
+            );
+            return;
+        }
+
+        currentState = (SecurityPuzzleState)savedState;
+
+        Debug.Log($"Puzzle: Đã khôi phục trạng thái {currentState}");
     }
 }

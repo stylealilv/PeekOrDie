@@ -326,4 +326,64 @@ public class GuardDetection : MonoBehaviour
         IsVisionBlocked = false;
         IsConfirmingPlayer = false;
     }
+
+
+    public void CaptureSaveState(SaveableEntityData data)
+    {
+        data.hasGuardDetectionState = true;
+
+        data.guardDetectionTimer = detectionTimer;
+
+        data.guardIsPlayerDetected = IsPlayerDetected;
+        data.guardIsPlayerInsideDetectionArea =
+            IsPlayerInsideDetectionArea;
+
+        data.guardIsVisionBlocked = IsVisionBlocked;
+        data.guardIsConfirmingPlayer = IsConfirmingPlayer;
+
+        data.guardDetectionIsSweeping = isSweeping;
+        data.guardSweepTimer = sweepTimer;
+
+        data.guardOriginalVisionRotationZ =
+            originalVisionRotation.eulerAngles.z;
+
+        data.guardDetectionArtifactBoostApplied =
+            artifactBoostApplied;
+    }
+
+    public void RestoreSaveState(SaveableEntityData data)
+    {
+        if (data == null)
+            return;
+
+        // Khôi phục Vision Boost nếu trước đó đã lấy cổ vật.
+        if (data.guardDetectionArtifactBoostApplied)
+        {
+            ApplyArtifactBoost();
+        }
+
+        detectionTimer = data.guardDetectionTimer;
+
+        IsPlayerDetected = data.guardIsPlayerDetected;
+        IsPlayerInsideDetectionArea =
+            data.guardIsPlayerInsideDetectionArea;
+
+        IsVisionBlocked = data.guardIsVisionBlocked;
+        IsConfirmingPlayer = data.guardIsConfirmingPlayer;
+
+        isSweeping = data.guardDetectionIsSweeping;
+        sweepTimer = data.guardSweepTimer;
+
+        originalVisionRotation = Quaternion.Euler(
+            0f,
+            0f,
+            data.guardOriginalVisionRotationZ
+        );
+
+        if (visionCone != null)
+        {
+            visionCone.localRotation = originalVisionRotation;
+        }
+    }
+
 }

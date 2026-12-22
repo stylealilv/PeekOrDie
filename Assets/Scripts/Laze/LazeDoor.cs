@@ -18,10 +18,8 @@ public class LaserDoor : MonoBehaviour
         laserRenderer = GetComponent<SpriteRenderer>();
         laserCollider = GetComponent<Collider2D>();
 
-        // Laser phải chặn đường đi, không phải Trigger.
         laserCollider.isTrigger = false;
 
-        // Khởi tạo trạng thái ngay trong Awake.
         SetLaserActive(startsActive);
     }
 
@@ -36,4 +34,17 @@ public class LaserDoor : MonoBehaviour
             $"{gameObject.name}: Laser {(active ? "ON" : "OFF")}"
         );
     }
+
+    public void RestoreState(bool active)
+    {
+        SetLaserActive(active);
+
+        CircuitBreaker[] breakers =
+            FindObjectsByType<CircuitBreaker>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None
+            );
+
+    }
+
 }

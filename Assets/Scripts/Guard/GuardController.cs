@@ -228,4 +228,84 @@ public class GuardController : MonoBehaviour
         if (guardMovement != null)
             guardMovement.SetSearching(false);
     }
+
+    public void CaptureSaveState(SaveableEntityData data)
+    {
+        data.hasGuardControllerState = true;
+
+        data.guardControllerState = (int)currentState;
+
+        data.guardWaitForPlayerToLeaveVision =
+            waitForPlayerToLeaveVision;
+
+        data.guardLostSightSearchTimer =
+            lostSightSearchTimer;
+    }
+
+    public void RestoreSaveState(SaveableEntityData data)
+    {
+        if (data == null)
+            return;
+
+        // GuardState:
+        // 0 = Patrol
+        // 1 = Chase
+        // 2 = Search
+        // 3 = Return
+
+        if (data.guardControllerState < 0 ||
+            data.guardControllerState > 3)
+        {
+            Debug.LogError(
+                $"[{name}] Guard State trong Save không hợp lệ!"
+            );
+
+            return;
+        }
+
+        currentState = (GuardState)data.guardControllerState;
+
+        waitForPlayerToLeaveVision =
+            data.guardWaitForPlayerToLeaveVision;
+
+        lostSightSearchTimer =
+            data.guardLostSightSearchTimer;
+
+        // Đồng bộ Movement với Controller.
+        switch (currentState)
+        {
+            case GuardState.Patrol:
+
+                guardMovement.SetChasing(false, null);
+                guardMovement.SetSearching(false);
+
+                break;
+
+            case GuardState.Chase:
+
+                guardMovement.SetSearching(false);
+                guardMovement.SetChasing(true, player);
+
+                break;
+
+            case GuardState.Search:
+
+                guardMovement.SetChasing(false, null);
+                guardMovement.SetSearching(true);
+
+                break;
+
+            case GuardState.Return:
+
+                // IsReturning đã được khôi phục bởi GuardMovement.
+                break;
+        }
+
+        UpdateAlert();
+
+        Debug.Log(
+            $"[{name}] Guard Restore: {currentState}"
+        );
+    }
+
 }

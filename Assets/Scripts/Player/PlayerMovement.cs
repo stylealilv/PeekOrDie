@@ -23,23 +23,19 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
-        // Nhận input di chuyển.
         movementInput.x = Input.GetAxisRaw("Horizontal");
         movementInput.y = Input.GetAxisRaw("Vertical");
 
         movementInput = movementInput.normalized;
 
-        // Nhấn Ctrl để bật/tắt Crouch.
         if (Input.GetKeyDown(KeyCode.LeftControl) ||
             Input.GetKeyDown(KeyCode.RightControl))
         {
             IsCrouching = !IsCrouching;
         }
 
-        // Kiểm tra di chuyển.
         IsMoving = movementInput.sqrMagnitude > 0f;
 
-        // Giữ Shift: tự động thoát Crouch và chạy nhanh.
         bool isHoldingShift =
             Input.GetKey(KeyCode.LeftShift) ||
             Input.GetKey(KeyCode.RightShift);
@@ -59,18 +55,18 @@ public class PlayerMovement : MonoBehaviour
         float currentSpeed;
 
         if (IsCrouching)
-        {
             currentSpeed = crouchSpeed;
-        }
         else if (IsRunning)
-        {
             currentSpeed = runSpeed;
-        }
         else
-        {
             currentSpeed = walkSpeed;
-        }
 
         rb.linearVelocity = movementInput * currentSpeed;
+    }
+
+    public void RestoreCrouchState(bool crouching)
+    {
+        IsCrouching = crouching;
+        IsRunning = false;
     }
 }

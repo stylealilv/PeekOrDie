@@ -7,14 +7,19 @@ using UnityEngine.UI;
 public class OptionsPanelUI : MonoBehaviour
 {
     private const string FullscreenKey = "Game_Fullscreen";
-
     private const float WindowScale = 0.65f;
+
+    // Tỷ lệ màn hình mong muốn: 16:9
+    private const float TargetAspectRatio = 16f / 9f;
 
     [Header("UI References")]
     [SerializeField] private GameObject optionsPanel;
     [SerializeField] private Toggle fullscreenToggle;
 
     private GameObject previousPanel;
+
+    // Chỉ áp dụng cài đặt màn hình một lần trong phiên chạy game.
+    private static bool hasAppliedDisplaySettings;
 
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
     [DllImport("user32.dll")]
@@ -31,6 +36,7 @@ public class OptionsPanelUI : MonoBehaviour
         uint uFlags
     );
 
+    private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
 #endif
@@ -51,7 +57,12 @@ public class OptionsPanelUI : MonoBehaviour
             );
         }
 
-        ApplyFullscreen(savedFullscreen);
+        // Không áp dụng lại độ phân giải khi chuyển Scene.
+        if (!hasAppliedDisplaySettings)
+        {
+            hasAppliedDisplaySettings = true;
+            ApplyFullscreen(savedFullscreen);
+        }
 
         if (optionsPanel != null)
         {
@@ -116,6 +127,8 @@ public class OptionsPanelUI : MonoBehaviour
 
     private void ApplyFullscreen(bool isFullscreen)
     {
+        StopAllCoroutines();
+
         if (isFullscreen)
         {
             Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -131,29 +144,33 @@ public class OptionsPanelUI : MonoBehaviour
             int screenWidth = Display.main.systemWidth;
             int screenHeight = Display.main.systemHeight;
 
-            int windowWidth = Mathf.RoundToInt(
-                screenWidth * WindowScale
+            // Giới hạn tối đa 65% kích thước màn hình.
+            float maxWidth = screenWidth * WindowScale;
+            float maxHeight = screenHeight * WindowScale;
+
+            // Tính cửa sổ lớn nhất có tỷ lệ 16:9
+            // mà vẫn nằm trong giới hạn 65%.
+            float windowWidth = Mathf.Min(
+                maxWidth,
+                maxHeight * TargetAspectRatio
             );
 
-            int windowHeight = Mathf.RoundToInt(
-                screenHeight * WindowScale
-            );
+            float windowHeight = windowWidth / TargetAspectRatio;
 
-            windowWidth = Mathf.Max(640, windowWidth);
-            windowHeight = Mathf.Max(360, windowHeight);
+            int finalWidth = Mathf.RoundToInt(windowWidth);
+            int finalHeight = Mathf.RoundToInt(windowHeight);
 
-            windowWidth = Mathf.Min(windowWidth, screenWidth);
-            windowHeight = Mathf.Min(windowHeight, screenHeight);
+            Screen.fullScreenMode = FullScreenMode.Windowed;
 
             Screen.SetResolution(
-                windowWidth,
-                windowHeight,
+                finalWidth,
+                finalHeight,
                 FullScreenMode.Windowed
             );
 
             StartCoroutine(CenterWindow(
-                windowWidth,
-                windowHeight,
+                finalWidth,
+                finalHeight,
                 screenWidth,
                 screenHeight
             ));
@@ -167,7 +184,6 @@ public class OptionsPanelUI : MonoBehaviour
         int screenHeight
     )
     {
-        // Chờ Unity áp dụng kích thước cửa sổ.
         yield return new WaitForSecondsRealtime(0.25f);
 
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
@@ -178,14 +194,15 @@ public class OptionsPanelUI : MonoBehaviour
             int x = (screenWidth - width) / 2;
             int y = (screenHeight - height) / 2;
 
+            // Chỉ di chuyển cửa sổ, không thay đổi kích thước lần nữa.
             SetWindowPos(
                 windowHandle,
                 System.IntPtr.Zero,
                 x,
                 y,
-                width,
-                height,
-                SWP_NOZORDER | SWP_NOACTIVATE
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
             );
         }
 #endif

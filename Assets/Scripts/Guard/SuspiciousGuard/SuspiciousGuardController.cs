@@ -70,7 +70,7 @@ public class SuspiciousGuardController : MonoBehaviour
 
         UpdateAlert();
 
-        Debug.Log("SuspiciousGuard State: IDLE");
+        Debug.Log($"SuspiciousGuard State: {currentState}");
     }
 
     private void Update()
@@ -116,6 +116,10 @@ public class SuspiciousGuardController : MonoBehaviour
         }
     }
 
+    // ==========================================
+    // IDLE
+    // ==========================================
+
     private void HandleIdleState()
     {
         if (guardHearing.TryGetHeardNoise(out Vector2 noisePosition))
@@ -124,6 +128,10 @@ public class SuspiciousGuardController : MonoBehaviour
             ChangeState(GuardState.Investigate);
         }
     }
+
+    // ==========================================
+    // INVESTIGATE
+    // ==========================================
 
     private void HandleInvestigateState()
     {
@@ -137,6 +145,10 @@ public class SuspiciousGuardController : MonoBehaviour
             ChangeState(GuardState.Search);
         }
     }
+
+    // ==========================================
+    // SEARCH
+    // ==========================================
 
     private void HandleSearchState()
     {
@@ -153,6 +165,10 @@ public class SuspiciousGuardController : MonoBehaviour
             ChangeState(GuardState.Return);
         }
     }
+
+    // ==========================================
+    // CHASE
+    // ==========================================
 
     private void HandleChaseState()
     {
@@ -171,6 +187,10 @@ public class SuspiciousGuardController : MonoBehaviour
             BeginLostSightSearch();
         }
     }
+
+    // ==========================================
+    // LOST SIGHT SEARCH
+    // ==========================================
 
     private void BeginLostSightSearch()
     {
@@ -221,6 +241,10 @@ public class SuspiciousGuardController : MonoBehaviour
         lostSightSearchTimer = 0f;
     }
 
+    // ==========================================
+    // RETURN
+    // ==========================================
+
     private void HandleReturnState()
     {
         guardHearing.TryGetHeardNoise(out _);
@@ -230,6 +254,10 @@ public class SuspiciousGuardController : MonoBehaviour
             ChangeState(GuardState.Idle);
         }
     }
+
+    // ==========================================
+    // STATE MANAGEMENT
+    // ==========================================
 
     private void ChangeState(GuardState newState)
     {
@@ -245,6 +273,9 @@ public class SuspiciousGuardController : MonoBehaviour
 
     private void UpdateAlert()
     {
+        if (guardAlertUI == null)
+            return;
+
         switch (currentState)
         {
             case GuardState.Idle:
@@ -262,6 +293,72 @@ public class SuspiciousGuardController : MonoBehaviour
                 guardAlertUI.SetAlertState(GuardAlertState.Chase);
                 break;
         }
+    }
+
+    // ==========================================
+    // SAVE / RESTORE
+    // ==========================================
+
+    public void CaptureSaveState(SaveableEntityData data)
+    {
+        if (data == null)
+            return;
+
+        data.hasSuspiciousGuardControllerState = true;
+
+        data.suspiciousGuardControllerState =
+            (int)currentState;
+
+        data.suspiciousGuardLostSightTimer =
+            lostSightSearchTimer;
+    }
+
+    public void RestoreSaveState(SaveableEntityData data)
+    {
+        if (data == null ||
+            !data.hasSuspiciousGuardControllerState)
+        {
+            return;
+        }
+
+        // Enum hợp lệ từ Idle (0) đến Return (5).
+        int savedState = data.suspiciousGuardControllerState;
+
+        if (savedState < (int)GuardState.Idle ||
+            savedState > (int)GuardState.Return)
+        {
+            Debug.LogWarning(
+                $"[{name}] Saved SuspiciousGuard state không hợp lệ: {savedState}. Chuyển về Idle."
+            );
+
+            currentState = GuardState.Idle;
+        }
+        else
+        {
+            // Gán trực tiếp, không gọi ChangeState.
+            // Tránh phát sinh thay đổi trạng thái ngoài ý muốn.
+            currentState = (GuardState)savedState;
+        }
+
+        lostSightSearchTimer = Mathf.Max(
+            0f,
+            data.suspiciousGuardLostSightTimer
+        );
+
+        // Kết nối lại Player nếu Guard đang Chase.
+        if (currentState == GuardState.Chase &&
+            guardMovement != null)
+        {
+            guardMovement.SetRestoredChaseTarget(player);
+        }
+
+        // Cập nhật UI theo trạng thái đã khôi phục.
+        UpdateAlert();
+
+        Debug.Log(
+            $"[{name}] RESTORE SuspiciousGuard State: {currentState} | " +
+            $"LostSightTimer: {lostSightSearchTimer}"
+        );
     }
 
     private void OnDisable()

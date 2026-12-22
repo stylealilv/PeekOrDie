@@ -60,7 +60,6 @@ public class SuspiciousGuardDetection : MonoBehaviour
 
         artifactBoostApplied = true;
 
-        // Cập nhật hình ảnh VisionCone ngay lập tức.
         UpdateVisionVisual();
 
         Debug.Log(
@@ -97,7 +96,6 @@ public class SuspiciousGuardDetection : MonoBehaviour
             return;
         }
 
-        // Lấy GuardVision trên GameObject VisionCone.
         guardVision = visionCone.GetComponent<GuardVision>();
 
         if (guardVision == null)
@@ -109,7 +107,6 @@ public class SuspiciousGuardDetection : MonoBehaviour
         }
         else
         {
-            // Đồng bộ kích thước ban đầu.
             UpdateVisionVisual();
         }
     }
@@ -243,5 +240,57 @@ public class SuspiciousGuardDetection : MonoBehaviour
         detectionTimer = 0f;
         IsPlayerDetected = false;
         IsVisionBlocked = false;
+    }
+
+    // ==========================================
+    // SAVE / RESTORE
+    // ==========================================
+
+    public void CaptureSaveState(SaveableEntityData data)
+    {
+        if (data == null)
+            return;
+
+        data.hasSuspiciousGuardDetectionState = true;
+
+        data.suspiciousGuardDetectionTimer = detectionTimer;
+
+        data.suspiciousGuardIsPlayerDetected =
+            IsPlayerDetected;
+
+        data.suspiciousGuardIsPlayerInsideDetectionArea =
+            IsPlayerInsideDetectionArea;
+
+        data.suspiciousGuardIsVisionBlocked =
+            IsVisionBlocked;
+
+        data.suspiciousGuardDetectionArtifactBoostApplied =
+            artifactBoostApplied;
+    }
+
+    public void RestoreSaveState(SaveableEntityData data)
+    {
+        if (data == null || !data.hasSuspiciousGuardDetectionState)
+            return;
+
+        detectionTimer = data.suspiciousGuardDetectionTimer;
+
+        IsPlayerDetected =
+            data.suspiciousGuardIsPlayerDetected;
+
+        IsPlayerInsideDetectionArea =
+            data.suspiciousGuardIsPlayerInsideDetectionArea;
+
+        IsVisionBlocked =
+            data.suspiciousGuardIsVisionBlocked;
+
+        // Khôi phục Artifact Bonus, tránh cộng hai lần.
+        if (data.suspiciousGuardDetectionArtifactBoostApplied)
+        {
+            ApplyArtifactBoost();
+        }
+
+        // Đồng bộ lại hình ảnh vùng phát hiện.
+        UpdateVisionVisual();
     }
 }

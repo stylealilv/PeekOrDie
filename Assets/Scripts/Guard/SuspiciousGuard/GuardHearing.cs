@@ -45,4 +45,37 @@ public class GuardHearing : MonoBehaviour
         hasHeardNoise = false;
         return true;
     }
+
+    // ==========================================
+    // SAVE / RESTORE
+    // ==========================================
+
+    public void CaptureSaveState(SaveableEntityData data)
+    {
+        if (data == null)
+            return;
+
+        data.hasSuspiciousGuardHearingState = true;
+
+        data.suspiciousGuardHasHeardNoise = hasHeardNoise;
+
+        data.suspiciousGuardLastNoisePositionX =
+            lastNoisePosition.x;
+
+        data.suspiciousGuardLastNoisePositionY =
+            lastNoisePosition.y;
+    }
+
+    public void RestoreSaveState(SaveableEntityData data)
+    {
+        if (data == null || !data.hasSuspiciousGuardHearingState)
+            return;
+
+        hasHeardNoise = data.suspiciousGuardHasHeardNoise;
+
+        lastNoisePosition = new Vector2(
+            data.suspiciousGuardLastNoisePositionX,
+            data.suspiciousGuardLastNoisePositionY
+        );
+    }
 }

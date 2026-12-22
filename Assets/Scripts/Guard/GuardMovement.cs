@@ -248,4 +248,73 @@ public class GuardMovement : MonoBehaviour
         if (currentWaypointIndex >= waypointPositions.Length)
             currentWaypointIndex = 0;
     }
+
+
+    public void CaptureSaveState(SaveableEntityData data)
+    {
+        data.hasGuardMovementState = true;
+
+        data.guardCurrentWaypointIndex = currentWaypointIndex;
+        data.guardReturnWaypointIndex = returnWaypointIndex;
+
+        data.guardMoveDirectionX = MoveDirection.x;
+        data.guardMoveDirectionY = MoveDirection.y;
+
+        data.guardIsChasing = IsChasing;
+        data.guardIsReturning = IsReturning;
+        data.guardIsSearching = IsSearching;
+
+        data.guardMovementArtifactBoostApplied =
+            artifactBoostApplied;
+    }
+
+    public void RestoreSaveState(SaveableEntityData data)
+    {
+        if (data == null)
+            return;
+
+        // Bảo đảm Waypoint đã được khởi tạo trong Start().
+        if (waypointPositions == null ||
+            waypointPositions.Length == 0)
+        {
+            Debug.LogError(
+                $"[{name}] Không thể Restore: Waypoint chưa khởi tạo!",
+                this
+            );
+
+            return;
+        }
+
+        // Khôi phục Artifact Boost trước khi tiếp tục di chuyển.
+        if (data.guardMovementArtifactBoostApplied)
+        {
+            ApplyArtifactBoost();
+        }
+
+        currentWaypointIndex = Mathf.Clamp(
+            data.guardCurrentWaypointIndex,
+            0,
+            waypointPositions.Length - 1
+        );
+
+        returnWaypointIndex = Mathf.Clamp(
+            data.guardReturnWaypointIndex,
+            0,
+            waypointPositions.Length - 1
+        );
+
+        MoveDirection = new Vector2(
+            data.guardMoveDirectionX,
+            data.guardMoveDirectionY
+        );
+
+        IsChasing = data.guardIsChasing;
+        IsReturning = data.guardIsReturning;
+        IsSearching = data.guardIsSearching;
+
+        // Chưa gán chaseTarget tại đây.
+        // GuardController sẽ gán lại Player nếu đang Chase.
+        chaseTarget = null;
+    }
+
 }

@@ -78,13 +78,16 @@ public class GuardVision : MonoBehaviour
         meshRenderer.sortingOrder = 1;
     }
 
-    // Tạo Mesh dựa trên visionDistance và visionAngle hiện tại.
+    // ==========================================
+    // CREATE VISION MESH
+    // ==========================================
+
     private void CreateVisionMesh()
     {
-        // Hủy Mesh cũ trước khi tạo Mesh mới.
         if (visionMesh != null)
         {
-            if (meshFilter != null && meshFilter.sharedMesh == visionMesh)
+            if (meshFilter != null &&
+                meshFilter.sharedMesh == visionMesh)
             {
                 meshFilter.sharedMesh = null;
             }
@@ -99,7 +102,6 @@ public class GuardVision : MonoBehaviour
         meshFilter.sharedMesh = visionMesh;
 
         int safeSegments = Mathf.Max(segments, 1);
-
         int pointCount = safeSegments + 2;
 
         Vector3[] vertices = new Vector3[pointCount];
@@ -146,8 +148,10 @@ public class GuardVision : MonoBehaviour
         visionMesh.RecalculateNormals();
     }
 
-    // Nhận thông số mới từ GuardDetection.
-    // Mesh được cập nhật ngay trong lần gọi hàm này.
+    // ==========================================
+    // UPDATE VISION SETTINGS
+    // ==========================================
+
     public void UpdateVision(float newDistance, float newAngle)
     {
         visionDistance = Mathf.Max(0f, newDistance);
@@ -166,6 +170,10 @@ public class GuardVision : MonoBehaviour
             $"Angle: {visionAngle}"
         );
     }
+
+    // ==========================================
+    // UPDATE
+    // ==========================================
 
     private void Update()
     {
@@ -206,11 +214,17 @@ public class GuardVision : MonoBehaviour
         return lastDirection;
     }
 
+    // ==========================================
+    // LOST SIGHT SWEEP
+    // ==========================================
+
     public void BeginLostSightSweep()
     {
-        // Chỉ cho phép SuspiciousGuard sử dụng LostSightSweep.
-        if (suspiciousMovement == null || isLostSightSweeping)
+        if (suspiciousMovement == null ||
+            isLostSightSweeping)
+        {
             return;
+        }
 
         Vector2 movementDirection = GetMovementDirection();
 
@@ -254,6 +268,10 @@ public class GuardVision : MonoBehaviour
         );
     }
 
+    // ==========================================
+    // APPLY VISION DIRECTION
+    // ==========================================
+
     private void ApplyVisionDirection(
         Vector2 baseDirection,
         float offsetAngle
@@ -273,6 +291,92 @@ public class GuardVision : MonoBehaviour
                 0f,
                 baseAngle + offsetAngle
             );
+    }
+
+    // ==========================================
+    // SAVE / RESTORE
+    // ==========================================
+
+    public void CaptureSaveState(SaveableEntityData data)
+    {
+        if (data == null)
+            return;
+
+        data.hasSuspiciousGuardVisionState = true;
+
+        data.suspiciousGuardVisionLastDirectionX =
+            lastDirection.x;
+
+        data.suspiciousGuardVisionLastDirectionY =
+            lastDirection.y;
+
+        data.suspiciousGuardVisionLostSightBaseDirectionX =
+            lostSightBaseDirection.x;
+
+        data.suspiciousGuardVisionLostSightBaseDirectionY =
+            lostSightBaseDirection.y;
+
+        data.suspiciousGuardVisionIsLostSightSweeping =
+            isLostSightSweeping;
+
+        data.suspiciousGuardVisionSweepTimer =
+            sweepTimer;
+    }
+
+    public void RestoreSaveState(SaveableEntityData data)
+    {
+        if (data == null ||
+            !data.hasSuspiciousGuardVisionState)
+        {
+            return;
+        }
+
+        lastDirection = new Vector2(
+            data.suspiciousGuardVisionLastDirectionX,
+            data.suspiciousGuardVisionLastDirectionY
+        );
+
+        lostSightBaseDirection = new Vector2(
+            data.suspiciousGuardVisionLostSightBaseDirectionX,
+            data.suspiciousGuardVisionLostSightBaseDirectionY
+        );
+
+        if (lastDirection.sqrMagnitude > 0.0001f)
+            lastDirection.Normalize();
+        else
+            lastDirection = Vector2.up;
+
+        if (lostSightBaseDirection.sqrMagnitude > 0.0001f)
+            lostSightBaseDirection.Normalize();
+        else
+            lostSightBaseDirection = lastDirection;
+
+        isLostSightSweeping =
+            data.suspiciousGuardVisionIsLostSightSweeping;
+
+        sweepTimer = Mathf.Max(
+            0f,
+            data.suspiciousGuardVisionSweepTimer
+        );
+
+        // Khôi phục hướng nhìn đúng với thời điểm Save.
+        if (isLostSightSweeping)
+        {
+            float duration = Mathf.Max(sweepDuration, 0.01f);
+
+            float angle = Mathf.Sin(
+                (sweepTimer / duration) * Mathf.PI * 2f
+            ) * sweepAngle;
+
+            ApplyVisionDirection(
+                lostSightBaseDirection,
+                angle
+            );
+        }
+        else
+        {
+            ApplyVisionDirection(lastDirection, 0f);
+        }
     }
 
     private void OnDestroy()

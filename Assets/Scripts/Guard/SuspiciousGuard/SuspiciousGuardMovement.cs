@@ -54,35 +54,12 @@ public class SuspiciousGuardMovement : MonoBehaviour
 
     private void OnEnable()
     {
-        SecurityPuzzleManager.OnArtifactAcquiredGlobal +=
-            ApplyArtifactBoost;
+        SecurityPuzzleManager.OnArtifactAcquiredGlobal += ApplyArtifactBoost;
     }
 
     private void OnDisable()
     {
-        SecurityPuzzleManager.OnArtifactAcquiredGlobal -=
-            ApplyArtifactBoost;
-    }
-
-    private void ApplyArtifactBoost()
-    {
-        if (artifactBoostApplied)
-            return;
-
-        investigateSpeed += investigateSpeedBonus;
-        searchSpeed += searchSpeedBonus;
-        chaseSpeed += chaseSpeedBonus;
-        returnSpeed += returnSpeedBonus;
-
-        artifactBoostApplied = true;
-
-        Debug.Log(
-            $"[{name}] Artifact Alert! " +
-            $"Investigate: {investigateSpeed}, " +
-            $"Search: {searchSpeed}, " +
-            $"Chase: {chaseSpeed}, " +
-            $"Return: {returnSpeed}"
-        );
+        SecurityPuzzleManager.OnArtifactAcquiredGlobal -= ApplyArtifactBoost;
     }
 
     private void Awake()
@@ -127,6 +104,35 @@ public class SuspiciousGuardMovement : MonoBehaviour
         }
     }
 
+    // ==========================================
+    // ARTIFACT BOOST
+    // ==========================================
+
+    private void ApplyArtifactBoost()
+    {
+        if (artifactBoostApplied)
+            return;
+
+        investigateSpeed += investigateSpeedBonus;
+        searchSpeed += searchSpeedBonus;
+        chaseSpeed += chaseSpeedBonus;
+        returnSpeed += returnSpeedBonus;
+
+        artifactBoostApplied = true;
+
+        Debug.Log(
+            $"[{name}] Artifact Alert! " +
+            $"Investigate: {investigateSpeed}, " +
+            $"Search: {searchSpeed}, " +
+            $"Chase: {chaseSpeed}, " +
+            $"Return: {returnSpeed}"
+        );
+    }
+
+    // ==========================================
+    // LOST SIGHT SEARCH
+    // ==========================================
+
     public void BeginLostSightSearch()
     {
         if (IsReturning)
@@ -146,6 +152,10 @@ public class SuspiciousGuardMovement : MonoBehaviour
     {
         IsLostSightSearching = false;
     }
+
+    // ==========================================
+    // INVESTIGATION
+    // ==========================================
 
     public void StartInvestigation(Vector2 noisePosition)
     {
@@ -197,6 +207,10 @@ public class SuspiciousGuardMovement : MonoBehaviour
         MoveTowards(investigationPosition, investigateSpeed);
     }
 
+    // ==========================================
+    // SEARCH
+    // ==========================================
+
     private void SearchBetweenPoints()
     {
         searchTimer += Time.fixedDeltaTime;
@@ -226,6 +240,10 @@ public class SuspiciousGuardMovement : MonoBehaviour
 
         MoveTowards(currentSearchTarget, searchSpeed);
     }
+
+    // ==========================================
+    // CHASE
+    // ==========================================
 
     public void StartChasing(Transform target)
     {
@@ -264,6 +282,10 @@ public class SuspiciousGuardMovement : MonoBehaviour
             $"Guard: {previousPosition}"
         );
     }
+
+    // ==========================================
+    // RETURN
+    // ==========================================
 
     public void BeginReturnToOrigin()
     {
@@ -310,6 +332,10 @@ public class SuspiciousGuardMovement : MonoBehaviour
         BeginReturnToOrigin();
     }
 
+    // ==========================================
+    // MOVEMENT
+    // ==========================================
+
     private void MoveTowards(Vector2 target, float speed)
     {
         Vector2 currentPosition = rb.position;
@@ -328,5 +354,149 @@ public class SuspiciousGuardMovement : MonoBehaviour
     {
         if (movement.sqrMagnitude > 0.0001f)
             MoveDirection = movement.normalized;
+    }
+
+    // ==========================================
+    // SAVE / RESTORE
+    // ==========================================
+
+    public void CaptureSaveState(SaveableEntityData data)
+    {
+        if (data == null)
+            return;
+
+        data.hasSuspiciousGuardMovementState = true;
+
+        // Vị trí gốc
+        data.suspiciousGuardInitialPositionX = initialPosition.x;
+        data.suspiciousGuardInitialPositionY = initialPosition.y;
+
+        // Vị trí điều tra
+        data.suspiciousGuardInvestigationPositionX =
+            investigationPosition.x;
+
+        data.suspiciousGuardInvestigationPositionY =
+            investigationPosition.y;
+
+        // Hai điểm Search
+        data.suspiciousGuardSearchPointAX = searchPointA.x;
+        data.suspiciousGuardSearchPointAY = searchPointA.y;
+
+        data.suspiciousGuardSearchPointBX = searchPointB.x;
+        data.suspiciousGuardSearchPointBY = searchPointB.y;
+
+        // Mục tiêu Search hiện tại
+        data.suspiciousGuardCurrentSearchTargetX =
+            currentSearchTarget.x;
+
+        data.suspiciousGuardCurrentSearchTargetY =
+            currentSearchTarget.y;
+
+        // Timer
+        data.suspiciousGuardSearchTimer = searchTimer;
+
+        // Hướng di chuyển
+        data.suspiciousGuardMoveDirectionX = MoveDirection.x;
+        data.suspiciousGuardMoveDirectionY = MoveDirection.y;
+
+        // Trạng thái Movement
+        data.suspiciousGuardMovingToPointB = movingToPointB;
+
+        data.suspiciousGuardIsInvestigating = IsInvestigating;
+        data.suspiciousGuardIsSearching = IsSearching;
+        data.suspiciousGuardIsChasing = IsChasing;
+        data.suspiciousGuardIsReturning = IsReturning;
+
+        data.suspiciousGuardIsLostSightSearching =
+            IsLostSightSearching;
+
+        data.suspiciousGuardHasFinishedSearch = HasFinishedSearch;
+
+        // Artifact
+        data.suspiciousGuardMovementArtifactBoostApplied =
+            artifactBoostApplied;
+    }
+
+    public void RestoreSaveState(SaveableEntityData data)
+    {
+        if (data == null || !data.hasSuspiciousGuardMovementState)
+            return;
+
+        if (rb == null)
+            rb = GetComponent<Rigidbody2D>();
+
+        // Khôi phục vị trí gốc.
+        initialPosition = new Vector2(
+            data.suspiciousGuardInitialPositionX,
+            data.suspiciousGuardInitialPositionY
+        );
+
+        // Khôi phục vị trí điều tra.
+        investigationPosition = new Vector2(
+            data.suspiciousGuardInvestigationPositionX,
+            data.suspiciousGuardInvestigationPositionY
+        );
+
+        // Khôi phục hai điểm Search.
+        searchPointA = new Vector2(
+            data.suspiciousGuardSearchPointAX,
+            data.suspiciousGuardSearchPointAY
+        );
+
+        searchPointB = new Vector2(
+            data.suspiciousGuardSearchPointBX,
+            data.suspiciousGuardSearchPointBY
+        );
+
+        // Khôi phục mục tiêu Search hiện tại.
+        currentSearchTarget = new Vector2(
+            data.suspiciousGuardCurrentSearchTargetX,
+            data.suspiciousGuardCurrentSearchTargetY
+        );
+
+        // Khôi phục Timer.
+        searchTimer = data.suspiciousGuardSearchTimer;
+
+        // Khôi phục hướng di chuyển.
+        MoveDirection = new Vector2(
+            data.suspiciousGuardMoveDirectionX,
+            data.suspiciousGuardMoveDirectionY
+        );
+
+        if (MoveDirection.sqrMagnitude > 0.0001f)
+            MoveDirection.Normalize();
+        else
+            MoveDirection = Vector2.up;
+
+        // Khôi phục trạng thái Movement.
+        movingToPointB = data.suspiciousGuardMovingToPointB;
+
+        IsInvestigating = data.suspiciousGuardIsInvestigating;
+        IsSearching = data.suspiciousGuardIsSearching;
+        IsChasing = data.suspiciousGuardIsChasing;
+        IsReturning = data.suspiciousGuardIsReturning;
+
+        IsLostSightSearching =
+            data.suspiciousGuardIsLostSightSearching;
+
+        HasFinishedSearch = data.suspiciousGuardHasFinishedSearch;
+
+        // Khôi phục Artifact Speed Bonus.
+        if (data.suspiciousGuardMovementArtifactBoostApplied)
+        {
+            ApplyArtifactBoost();
+        }
+
+        // Chưa gán Chase Target ở đây.
+        // Controller sẽ kết nối lại Player sau khi Restore.
+        chaseTarget = null;
+
+        hasInitialized = true;
+    }
+
+    // Controller sử dụng hàm này để kết nối lại Player sau Resume.
+    public void SetRestoredChaseTarget(Transform target)
+    {
+        chaseTarget = target;
     }
 }

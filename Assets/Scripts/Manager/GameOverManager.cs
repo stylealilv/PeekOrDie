@@ -8,11 +8,12 @@ public class GameOverManager : MonoBehaviour
 
     [Header("UI References")]
     [SerializeField] private GameObject losePanel;
-    [SerializeField] private GameObject victoryPanel;
+
+    [Header("Scene Settings")]
+    [SerializeField] private string mainMenuSceneName = "MainMenu";
 
     private bool isGameOver;
 
-    // Cho phép các script khác kiểm tra game đã kết thúc chưa.
     public bool IsGameEnded => isGameOver;
 
     private void Awake()
@@ -30,22 +31,18 @@ public class GameOverManager : MonoBehaviour
         if (losePanel != null)
             losePanel.SetActive(false);
 
-        if (victoryPanel != null)
-            victoryPanel.SetActive(false);
-
         isGameOver = false;
     }
 
     private void Update()
     {
-        // Chỉ cho phép nhấn R khi game đã kết thúc.
+        // Giữ nguyên cơ chế nhấn R để chơi lại.
         if (isGameOver && Input.GetKeyDown(KeyCode.R))
         {
             RestartGame();
         }
     }
 
-    // Kích hoạt khi Player thua.
     public void GameOver()
     {
         ShowLose();
@@ -53,7 +50,8 @@ public class GameOverManager : MonoBehaviour
 
     public void ShowLose()
     {
-        if (isGameOver) return;
+        if (isGameOver)
+            return;
 
         isGameOver = true;
 
@@ -65,20 +63,6 @@ public class GameOverManager : MonoBehaviour
         Debug.Log("GAME OVER!");
     }
 
-    public void ShowVictory()
-    {
-        if (isGameOver) return;
-
-        isGameOver = true;
-
-        if (victoryPanel != null)
-            victoryPanel.SetActive(true);
-
-        Time.timeScale = 0f;
-
-        Debug.Log("MISSION COMPLETED!");
-    }
-
     public void RestartGame()
     {
         Time.timeScale = 1f;
@@ -86,6 +70,26 @@ public class GameOverManager : MonoBehaviour
         Scene currentScene = SceneManager.GetActiveScene();
 
         SceneManager.LoadScene(currentScene.buildIndex);
+    }
+
+    // Nút Main Menu trong Lose Panel.
+    public void ReturnToMainMenu()
+    {
+        if (string.IsNullOrWhiteSpace(mainMenuSceneName))
+        {
+            Debug.LogError("Main Menu Scene Name không hợp lệ!");
+            return;
+        }
+
+        if (GameSaveSystem.Instance != null)
+        {
+            GameSaveSystem.Instance.ReturnToMainMenuAfterGameOver();
+        }
+        else
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(mainMenuSceneName);
+        }
     }
 
     private void OnDestroy()

@@ -10,6 +10,8 @@ public class ExtractionPoint : MonoBehaviour
 
     private bool isCompleted;
 
+    public bool IsCompleted => isCompleted;
+
     private void Awake()
     {
         GetComponent<Collider2D>().isTrigger = true;
@@ -38,20 +40,18 @@ public class ExtractionPoint : MonoBehaviour
         {
             isCompleted = true;
 
-            if (GameOverManager.Instance != null)
+            if (VictoryManager.Instance != null)
             {
-                GameOverManager.Instance.ShowVictory();
+                VictoryManager.Instance.ShowVictory();
             }
             else
             {
                 Debug.LogError(
-                    "ExtractionPoint: Không tìm thấy GameOverManager!"
+                    "ExtractionPoint: Không tìm thấy VictoryManager!"
                 );
             }
 
-            Debug.Log(
-                "EXTRACT SUCCESS! Nhiệm vụ hoàn thành."
-            );
+            Debug.Log("EXTRACT SUCCESS! Nhiệm vụ hoàn thành.");
         }
         else
         {
@@ -60,12 +60,15 @@ public class ExtractionPoint : MonoBehaviour
         }
     }
 
+    public void RestoreCompletedState(bool completed)
+    {
+        isCompleted = completed;
+    }
+
     private bool IsPlayer(Collider2D other)
     {
         if (other.attachedRigidbody != null)
-        {
             return other.attachedRigidbody.CompareTag("Player");
-        }
 
         return other.transform.root.CompareTag("Player");
     }

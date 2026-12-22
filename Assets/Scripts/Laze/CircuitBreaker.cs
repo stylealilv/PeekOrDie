@@ -22,7 +22,6 @@ public class CircuitBreaker : MonoBehaviour
     private void Awake()
     {
         GetComponent<Collider2D>().isTrigger = true;
-
         breakerRenderer = GetComponent<SpriteRenderer>();
     }
 
