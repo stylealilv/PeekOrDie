@@ -315,7 +315,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e13185e5f5c62a4b8340f9acbcfac2c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuardMovement
-  pathfinder: {fileID: 4544567294377575471}
   waypoints:
   - {fileID: 1748806700041512455}
   - {fileID: 3265216450458388156}
@@ -323,11 +322,9 @@ MonoBehaviour:
   arrivalDistance: 0.1
   chaseSpeed: 2
   returnSpeed: 2
-  patrolSpeedBonus: 0.5
-  chaseSpeedBonus: 0.5
-  returnSpeedBonus: 0.5
-  repathInterval: 0.35
-  targetMoveThreshold: 0.4
+  patrolSpeedBonus: 0.2
+  chaseSpeedBonus: 0.2
+  returnSpeedBonus: 0.2
 --- !u!114 &8138301040709385811
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -710,6 +707,8 @@ MonoBehaviour:
   lineWidth: 0.02
   visionColor: {r: 1, g: 0.9019608, b: 0.29803923, a: 0.28627452}
   fillColor: {r: 1, g: 0.9019608, b: 0.29803923, a: 0.40392157}
+  sweepAngle: 30
+  sweepDuration: 0.35
 --- !u!33 &3768503084612738327
 MeshFilter:
   m_ObjectHideFlags: 0

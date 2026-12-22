@@ -471,6 +471,8 @@ MonoBehaviour:
   lineWidth: 0.02
   visionColor: {r: 1, g: 0.9019608, b: 0.29803923, a: 0.28627452}
   fillColor: {r: 1, g: 0.9019608, b: 0.29803923, a: 0.40392157}
+  sweepAngle: 30
+  sweepDuration: 0.35
 --- !u!33 &8825383891306429603
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -767,10 +769,10 @@ MonoBehaviour:
   searchDuration: 1.5
   chaseSpeed: 3
   returnSpeed: 2.5
-  investigateSpeedBonus: 0.5
-  searchSpeedBonus: 0.5
-  chaseSpeedBonus: 1
-  returnSpeedBonus: 0.5
+  investigateSpeedBonus: 0.2
+  searchSpeedBonus: 0.2
+  chaseSpeedBonus: 0.2
+  returnSpeedBonus: 0.2
 --- !u!114 &5334159182112139687
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -793,8 +795,6 @@ MonoBehaviour:
   angleTolerance: 1
   detectionDistanceBonus: 1
   detectionAngleBonus: 20
-  sweepAngle: 30
-  sweepDuration: 0.8
 --- !u!114 &6837602863654230290
 MonoBehaviour:
   m_ObjectHideFlags: 0
