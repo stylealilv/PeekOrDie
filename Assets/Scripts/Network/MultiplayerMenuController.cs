@@ -1,6 +1,7 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Unity.Netcode;
 
 public class MultiplayerMenuController : MonoBehaviour
 {
@@ -28,6 +29,8 @@ public class MultiplayerMenuController : MonoBehaviour
 
     private void Start()
     {
+        roomTest = MultiplayerSessionManager.Instance;
+
         if (mainMenuPanel != null)
             mainMenuPanel.SetActive(true);
 
@@ -37,12 +40,10 @@ public class MultiplayerMenuController : MonoBehaviour
         RefreshUI();
     }
 
-    // ==========================================
-    // OPEN MULTIPLAYER
-    // ==========================================
-
     public void OpenMultiplayer()
     {
+        roomTest = MultiplayerSessionManager.Instance;
+
         if (mainMenuPanel != null)
             mainMenuPanel.SetActive(false);
 
@@ -50,13 +51,8 @@ public class MultiplayerMenuController : MonoBehaviour
             multiplayerTestPanel.SetActive(true);
 
         SetStatus("Chưa kết nối.");
-
         RefreshUI();
     }
-
-    // ==========================================
-    // BACK
-    // ==========================================
 
     public void Back()
     {
@@ -66,7 +62,6 @@ public class MultiplayerMenuController : MonoBehaviour
         if (roomTest != null && roomTest.IsInSession)
         {
             SetStatus("Hãy bấm Leave trước.");
-
             return;
         }
 
@@ -87,7 +82,6 @@ public class MultiplayerMenuController : MonoBehaviour
             return;
 
         busy = true;
-
         SetStatus("Đang tạo phòng...");
         RefreshUI();
 
@@ -116,24 +110,23 @@ public class MultiplayerMenuController : MonoBehaviour
         if (string.IsNullOrWhiteSpace(joinCodeInput.text))
         {
             SetStatus("Hãy nhập mã phòng.");
-
             return;
         }
 
         busy = true;
-
         SetStatus("Đang kết nối...");
         RefreshUI();
 
-        bool success =
-            await roomTest.JoinAsync(joinCodeInput.text);
+        bool success = await roomTest.JoinAsync(
+            joinCodeInput.text
+        );
 
         busy = false;
 
         SetStatus(
             success
                 ? "Đã vào phòng."
-                : "Không thể vào phòng. Kiểm tra mã."
+                : "Không thể vào phòng."
         );
 
         RefreshUI();
@@ -149,7 +142,6 @@ public class MultiplayerMenuController : MonoBehaviour
             return;
 
         busy = true;
-
         SetStatus("Đang rời phòng...");
         RefreshUI();
 
@@ -167,6 +159,32 @@ public class MultiplayerMenuController : MonoBehaviour
     }
 
     // ==========================================
+    // START MULTIPLAYER
+    // ==========================================
+
+    public void StartMultiplayer()
+    {
+        NetworkManager manager = NetworkManager.Singleton;
+
+        if (manager == null)
+        {
+            SetStatus("Không tìm thấy NetworkManager.");
+            return;
+        }
+
+        NetworkLevelLauncher launcher =
+            manager.GetComponent<NetworkLevelLauncher>();
+
+        if (launcher == null)
+        {
+            SetStatus("Không tìm thấy NetworkLevelLauncher.");
+            return;
+        }
+
+        launcher.StartMultiplayer();
+    }
+
+    // ==========================================
     // UI
     // ==========================================
 
@@ -176,7 +194,9 @@ public class MultiplayerMenuController : MonoBehaviour
             roomTest != null && roomTest.IsInSession;
 
         bool available =
-            roomTest != null && !busy && !roomTest.IsBusy;
+            roomTest != null &&
+            !busy &&
+            !roomTest.IsBusy;
 
         if (hostButton != null)
             hostButton.interactable = available && !connected;

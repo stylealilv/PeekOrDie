@@ -7,6 +7,8 @@ public class NetworkExtractionPoint : MonoBehaviour
     [Header("Mission")]
     [SerializeField] private NetworkMissionState mission;
 
+    private bool victoryShown;
+
     private void Awake()
     {
         GetComponent<Collider2D>().isTrigger = true;
@@ -49,7 +51,7 @@ public class NetworkExtractionPoint : MonoBehaviour
     private void TryExtract(Collider2D other)
     {
         if (mission == null || !mission.IsSpawned ||
-            !mission.IsServer)
+            !mission.IsServer || !mission.IsGameplayRunning)
             return;
 
         SecurityPuzzleState state = mission.CurrentState;
@@ -70,7 +72,11 @@ public class NetworkExtractionPoint : MonoBehaviour
 
     private void OnMissionStateChanged(SecurityPuzzleState state)
     {
-        if (state != SecurityPuzzleState.Completed)
+        if (victoryShown || mission == null)
+            return;
+
+        if (state != SecurityPuzzleState.Completed ||
+            !mission.IsClockFinished)
             return;
 
         if (VictoryManager.Instance == null)
@@ -79,6 +85,10 @@ public class NetworkExtractionPoint : MonoBehaviour
             return;
         }
 
-        VictoryManager.Instance.ShowMultiplayerVictory();
+        victoryShown = true;
+
+        VictoryManager.Instance.ShowMultiplayerVictory(
+            (float)mission.ElapsedSeconds
+        );
     }
 }

@@ -1,16 +1,13 @@
-﻿
-using System.Collections;
+﻿using System.Collections;
 using TMPro;
 using UnityEngine;
 
 public class MissionUI : MonoBehaviour
 {
-    // Chỉ hiển thị Tutorial một lần trong mỗi phiên chạy game.
     private static bool hasShownTutorialThisSession;
 
-    // Reset khi bắt đầu một phiên Play mới.
-    // Hỗ trợ cả trường hợp Unity tắt Domain Reload.
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    [RuntimeInitializeOnLoadMethod(
+        RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetTutorialSession()
     {
         hasShownTutorialThisSession = false;
@@ -18,6 +15,10 @@ public class MissionUI : MonoBehaviour
 
     [Header("References")]
     [SerializeField] private SecurityPuzzleManager puzzleManager;
+
+    [Header("Multiplayer Only")]
+    [Tooltip("Để trống trong Singleplayer.")]
+    [SerializeField] private NetworkMissionState networkMission;
 
     [Header("Objective UI")]
     [SerializeField] private TMP_Text objectiveTitle;
@@ -38,6 +39,7 @@ public class MissionUI : MonoBehaviour
     [SerializeField] private TMP_Text tutorialText;
 
     private Coroutine notificationCoroutine;
+    private Coroutine readyCoroutine;
     private Object currentInteractionSource;
 
     private string[] tutorialPages;
@@ -69,28 +71,25 @@ public class MissionUI : MonoBehaviour
 
         HideInteractionPrompt();
 
-        // Không hiển thị phần mô tả nhiệm vụ cố định trên HUD.
         if (objectiveDescription != null)
             objectiveDescription.gameObject.SetActive(false);
 
         RefreshObjective();
-
         InitializeTutorialPages();
-
-        // Chỉ mở Tutorial nếu chưa từng hiển thị trong phiên này.
         StartTutorialDialogue();
+
+        // Tutorial đã xem hoặc được bỏ qua.
+        if (!isTutorialOpen && networkMission != null)
+            QueueReady();
     }
 
     private void Update()
     {
-        // Update vẫn hoạt động khi Time.timeScale = 0.
         if (!isTutorialOpen)
             return;
 
         if (Input.GetKeyDown(KeyCode.Space))
-        {
             NextTutorialPage();
-        }
     }
 
     private void OnDestroy()
@@ -101,16 +100,13 @@ public class MissionUI : MonoBehaviour
             puzzleManager.OnMissionCompleted -= HandleMissionCompleted;
         }
 
-        // Tránh để game bị kẹt ở trạng thái Pause
-        // nếu MissionUI bị hủy khi Tutorial đang mở.
-        if (isTutorialOpen)
-        {
+        if (isTutorialOpen && networkMission == null)
             Time.timeScale = previousTimeScale;
-            isTutorialOpen = false;
-        }
     }
 
-    #region Tutorial Dialogue
+    // ==========================================
+    // TUTORIAL
+    // ==========================================
 
     private void InitializeTutorialPages()
     {
@@ -129,7 +125,7 @@ public class MissionUI : MonoBehaviour
             "ẨN NẤP\n\n" +
             "Tránh tầm nhìn của Guard.\n" +
             "Di chuyển trên phòng ống nước có thể tạo tiếng động.\n" +
-            "Cúi người để di chuyển trên phòng ống nước mà không phát tiếng bước chân.",
+            "Cúi người để không phát tiếng bước chân.",
 
             "CẦU DAO\n\n" +
             "Tìm cầu dao để bật/tắt cửa laser tương ứng.\n" +
@@ -142,12 +138,8 @@ public class MissionUI : MonoBehaviour
 
     private void StartTutorialDialogue()
     {
-        // Đã hiển thị Tutorial trong phiên này thì bỏ qua.
         if (hasShownTutorialThisSession)
-        {
-            Debug.Log("[MissionUI] Tutorial đã được hiển thị trước đó. Bỏ qua.");
             return;
-        }
 
         if (tutorialDialoguePanel == null || tutorialText == null)
         {
@@ -159,22 +151,20 @@ public class MissionUI : MonoBehaviour
             return;
         }
 
-        // Đánh dấu đã hiển thị.
         hasShownTutorialThisSession = true;
 
         previousTimeScale = Time.timeScale;
-
         currentTutorialPage = 0;
         isTutorialOpen = true;
 
         tutorialDialoguePanel.SetActive(true);
 
-        // Tạm dừng toàn bộ gameplay.
-        Time.timeScale = 0f;
+        // Singleplayer tạm dừng gameplay.
+        // Multiplayer chờ Host xác nhận cả hai đã sẵn sàng.
+        if (networkMission == null)
+            Time.timeScale = 0f;
 
         ShowCurrentTutorialPage();
-
-        Debug.Log("[MissionUI] Tutorial bắt đầu hiển thị.");
     }
 
     private void ShowCurrentTutorialPage()
@@ -207,88 +197,76 @@ public class MissionUI : MonoBehaviour
         if (tutorialDialoguePanel != null)
             tutorialDialoguePanel.SetActive(false);
 
-        // Tiếp tục gameplay.
-        Time.timeScale = previousTimeScale;
+        if (networkMission != null)
+        {
+            QueueReady();
+        }
+        else
+        {
+            Time.timeScale = previousTimeScale;
+        }
 
         Debug.Log("[MissionUI] Tutorial đã đóng.");
     }
 
-    #endregion
+    private void QueueReady()
+    {
+        if (readyCoroutine == null)
+            readyCoroutine = StartCoroutine(WaitForNetworkMission());
+    }
 
-    #region Objective
+    private IEnumerator WaitForNetworkMission()
+    {
+        while (networkMission != null &&
+               !networkMission.IsSpawned)
+        {
+            yield return null;
+        }
+
+        if (networkMission != null)
+            networkMission.NotifyLocalReady();
+
+        readyCoroutine = null;
+    }
+
+    // ==========================================
+    // OBJECTIVE
+    // ==========================================
 
     private void RefreshObjective()
     {
-        if (puzzleManager.CurrentState == SecurityPuzzleState.Completed)
+        if (puzzleManager.CurrentState ==
+            SecurityPuzzleState.Completed)
         {
             HandleMissionCompleted();
-            return;
         }
-
-        //if (puzzleManager.CurrentState == SecurityPuzzleState.ArtifactAcquired ||
-        //    puzzleManager.CurrentState == SecurityPuzzleState.Escape)
-        //{
-        //    SetObjective(
-        //        "NHIỆM VỤ DUY NHẤT",
-        //        "Rút về điểm rút với cổ vật."
-        //    );
-        //}
-        //else
-        //{
-        //    SetObjective(
-        //        "NHIỆM VỤ DUY NHẤT",
-        //        "Tìm và thu thập cổ vật, sau đó trốn thoát" +
-        //        "\nGợi ý: Tìm cầu dao để tắt cửa laze"
-        //    );
-        //}
-    }
-
-    private void SetObjective(string title, string description)
-    {
-        if (objectiveTitle != null)
-            objectiveTitle.text = title;
-
-        if (objectiveDescription != null)
-            objectiveDescription.text = description;
     }
 
     private void HandleArtifactAcquired()
     {
-        //SetObjective(
-        //    "CẬP NHẬT TRẠNG THÁI",
-        //    "Đã lấy cổ vật! Rút quân ngay thôi"
-        //);
-
         ShowNotification(
-            "ĐÃ LẤY CỔ VẬT!\nBây giờ chạy nhanh về điểm rút"
+            "ĐÃ LẤY CỔ VẬT!\nBây giờ hãy về điểm rút."
         );
     }
 
     private void HandleMissionCompleted()
     {
-        //SetObjective(
-        //    "NHIỆM VỤ HOÀN THÀNH",
-        //    "Đã hoàn thành rút với cổ vật"
-        //);
-
         HideInteractionPrompt();
         HideNotification();
     }
 
-    #endregion
-
-    #region Interaction
+    // ==========================================
+    // INTERACTION
+    // ==========================================
 
     public void ShowInteractionPrompt(
         Object source,
-        string message
-    )
+        string message)
     {
         if (interactionText == null || source == null)
             return;
 
         currentInteractionSource = source;
-
         interactionText.text = message;
         interactionText.gameObject.SetActive(true);
     }
@@ -309,14 +287,14 @@ public class MissionUI : MonoBehaviour
             interactionText.gameObject.SetActive(false);
     }
 
-    #endregion
-
-    #region Notification
+    // ==========================================
+    // NOTIFICATION
+    // ==========================================
 
     public void ShowExitIncomplete()
     {
         ShowNotification(
-            "NHIỆM VỤ CHƯA HOÀN THÀNH!\nBạn không có cổ vật."
+            "NHIỆM VỤ CHƯA HOÀN THÀNH!\nBạn chưa có cổ vật."
         );
     }
 
@@ -338,10 +316,9 @@ public class MissionUI : MonoBehaviour
 
     private IEnumerator HideNotificationAfterDelay()
     {
-        yield return new WaitForSecondsRealtime(
-            notificationDuration
-        );
+        yield return new WaitForSecondsRealtime(notificationDuration);
 
+        notificationCoroutine = null;
         HideNotification();
     }
 
@@ -356,6 +333,4 @@ public class MissionUI : MonoBehaviour
         if (notificationPanel != null)
             notificationPanel.SetActive(false);
     }
-
-    #endregion
 }

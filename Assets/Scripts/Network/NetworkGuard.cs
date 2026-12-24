@@ -160,6 +160,9 @@ public class NetworkGuard : NetworkBehaviour
         if (!IsSpawned)
             return;
 
+        if (mission == null || !mission.IsGameplayRunning)
+            return;
+
         if (IsServer)
         {
             UpdateDetection();
@@ -172,6 +175,9 @@ public class NetworkGuard : NetworkBehaviour
     private void FixedUpdate()
     {
         if (!IsSpawned || !IsServer)
+            return;
+
+        if (mission == null || !mission.IsGameplayRunning)
             return;
 
         bool boosted = HasArtifactBoost();

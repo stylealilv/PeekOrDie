@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 2532377535145582388}
   - component: {fileID: 6298966540370008065}
   - component: {fileID: 8614624124742376069}
+  - component: {fileID: 2991694012038433454}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Player
@@ -266,3 +267,15 @@ MonoBehaviour:
   hostColor: {r: 1, g: 0.9815198, b: 0, a: 1}
   clientColor: {r: 0, g: 1, b: 1, a: 1}
   crouchColor: {r: 0.6, g: 0.6, b: 0.6, a: 1}
+--- !u!114 &2991694012038433454
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4183913171213818158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 756df351d22c0864fb68431c10e6c31b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerLose

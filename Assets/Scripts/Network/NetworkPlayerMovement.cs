@@ -71,6 +71,13 @@ public class NetworkPlayerMovement : NetworkBehaviour
         if (!IsSpawned || !IsOwner)
             return;
 
+        if (NetworkMissionState.Instance == null ||
+    !NetworkMissionState.Instance.IsGameplayRunning)
+        {
+            sendTimer = 0f;
+            return;
+        }
+
         Vector2 input = new Vector2(
             Input.GetAxisRaw("Horizontal"),
             Input.GetAxisRaw("Vertical")
@@ -128,6 +135,15 @@ public class NetworkPlayerMovement : NetworkBehaviour
     {
         if (!IsSpawned || !IsServer)
             return;
+
+
+        if (NetworkMissionState.Instance == null ||
+    !NetworkMissionState.Instance.IsGameplayRunning)
+        {
+            serverInput = Vector2.zero;
+            rb.linearVelocity = Vector2.zero;
+            return;
+        }
 
         float speed;
 

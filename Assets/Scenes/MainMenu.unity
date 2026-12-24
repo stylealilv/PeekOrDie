@@ -3393,9 +3393,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkLevelLauncher
   sceneName: GamePlayMultiplayer
+  nextMultiplayerSceneName: Level2Multiplayer
   playerPrefab: {fileID: 4183913171213818158, guid: 2caba7637b5fe9f4bb16c9c89e7642e3, type: 3}
   hostSpawn: {x: 0.7, y: -3}
   clientSpawn: {x: 0.2, y: -3}
+  level2HostSpawn: {x: -2.25, y: -2.92}
+  level2ClientSpawn: {x: -1.29, y: -2.92}
 --- !u!1 &1250060955
 GameObject:
   m_ObjectHideFlags: 0
@@ -3455,7 +3458,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.392}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -3970,8 +3973,8 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1246292339}
-        m_TargetAssemblyTypeName: NetworkLevelLauncher, Assembly-CSharp
+      - m_Target: {fileID: 727622718}
+        m_TargetAssemblyTypeName: MultiplayerMenuController, Assembly-CSharp
         m_MethodName: StartMultiplayer
         m_Mode: 1
         m_Arguments:

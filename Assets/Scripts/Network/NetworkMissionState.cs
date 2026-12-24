@@ -1,12 +1,47 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using Unity.Netcode;
+
+public struct MissionClockState :
+    INetworkSerializable, IEquatable<MissionClockState>
+{
+    // 0 = Waiting, 1 = Running, 2 = Completed, 3 = Lost
+    public byte Phase;
+    public double StartTime;
+    public double Elapsed;
+
+    public void NetworkSerialize<T>(BufferSerializer<T> serializer)
+        where T : IReaderWriter
+    {
+        serializer.SerializeValue(ref Phase);
+        serializer.SerializeValue(ref StartTime);
+        serializer.SerializeValue(ref Elapsed);
+    }
+
+    public bool Equals(MissionClockState other)
+    {
+        return Phase == other.Phase &&
+               StartTime.Equals(other.StartTime) &&
+               Elapsed.Equals(other.Elapsed);
+    }
+}
 
 [RequireComponent(typeof(NetworkObject))]
 [RequireComponent(typeof(SecurityPuzzleManager))]
 public class NetworkMissionState : NetworkBehaviour
 {
+    public static NetworkMissionState Instance { get; private set; }
+
+    [Header("Multiplayer Timer UI")]
+    [SerializeField] private TMP_Text timerText;
+
+    [Header("Players Required")]
+    [SerializeField] private int requiredPlayers = 2;
+
     private SecurityPuzzleManager puzzle;
+    private NetworkManager networkManager;
 
     private readonly NetworkVariable<int> state =
         new NetworkVariable<int>(
@@ -15,10 +50,51 @@ public class NetworkMissionState : NetworkBehaviour
             NetworkVariableWritePermission.Server
         );
 
+    private readonly NetworkVariable<MissionClockState> clock =
+        new NetworkVariable<MissionClockState>(
+            default,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+
+    private readonly HashSet<ulong> readyClients =
+        new HashSet<ulong>();
+
+    private int lastDisplayedSecond = -1;
+
     public SecurityPuzzleState CurrentState =>
         (SecurityPuzzleState)state.Value;
 
+    public bool IsGameplayRunning =>
+        IsSpawned && clock.Value.Phase == 1;
+
+    public bool IsClockFinished =>
+        IsSpawned && clock.Value.Phase == 2;
+
+    public bool IsMissionLost =>
+        IsSpawned && clock.Value.Phase == 3;
+
     public event Action<SecurityPuzzleState> StateChanged;
+    public event Action MissionLost;
+
+    public double ElapsedSeconds
+    {
+        get
+        {
+            MissionClockState current = clock.Value;
+
+            if (current.Phase == 2 || current.Phase == 3)
+                return current.Elapsed;
+
+            if (current.Phase != 1 || networkManager == null)
+                return 0d;
+
+            return Math.Max(
+                0d,
+                networkManager.ServerTime.Time - current.StartTime
+            );
+        }
+    }
 
     private void Awake()
     {
@@ -27,15 +103,105 @@ public class NetworkMissionState : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        Instance = this;
+        networkManager = Unity.Netcode.NetworkManager.Singleton;
+
         if (IsServer)
+        {
+            readyClients.Clear();
             state.Value = (int)puzzle.CurrentState;
+            clock.Value = default;
+
+            networkManager.OnClientDisconnectCallback +=
+                OnClientDisconnected;
+        }
+        else
+        {
+            puzzle.RestoreState(state.Value);
+        }
 
         state.OnValueChanged += OnStateChanged;
+        clock.OnValueChanged += OnClockChanged;
 
-        if (!IsServer)
-            puzzle.RestoreState(state.Value);
+        lastDisplayedSecond = -1;
+        UpdateTimerUI();
 
         StateChanged?.Invoke(CurrentState);
+
+        if (IsMissionLost)
+            MissionLost?.Invoke();
+    }
+
+    private void Update()
+    {
+        if (IsSpawned)
+            UpdateTimerUI();
+    }
+
+    private void UpdateTimerUI()
+    {
+        if (timerText == null)
+            return;
+
+        float seconds = (float)ElapsedSeconds;
+        int second = Mathf.FloorToInt(seconds);
+
+        if (second == lastDisplayedSecond)
+            return;
+
+        lastDisplayedSecond = second;
+        timerText.text = LevelTimer.FormatTime(seconds);
+    }
+
+    // ==========================================
+    // READY
+    // ==========================================
+
+    public void NotifyLocalReady()
+    {
+        if (!IsSpawned || clock.Value.Phase != 0)
+            return;
+
+        ReadyRpc();
+    }
+
+    [Rpc(SendTo.Server, RequireOwnership = false)]
+    private void ReadyRpc(RpcParams rpcParams = default)
+    {
+        if (!IsServer || clock.Value.Phase != 0)
+            return;
+
+        ulong clientId = rpcParams.Receive.SenderClientId;
+
+        if (!networkManager.ConnectedClients.ContainsKey(clientId))
+            return;
+
+        readyClients.Add(clientId);
+
+        int connectedReady = 0;
+
+        foreach (ulong id in networkManager.ConnectedClientsIds)
+        {
+            if (readyClients.Contains(id))
+                connectedReady++;
+        }
+
+        if (connectedReady < requiredPlayers)
+            return;
+
+        clock.Value = new MissionClockState
+        {
+            Phase = 1,
+            StartTime = networkManager.ServerTime.Time,
+            Elapsed = 0d
+        };
+
+        Debug.Log("[MissionClock] Bắt đầu nhiệm vụ.");
+    }
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        readyClients.Remove(clientId);
     }
 
     // ==========================================
@@ -44,43 +210,66 @@ public class NetworkMissionState : NetworkBehaviour
 
     public bool AcquireArtifactOnServer()
     {
-        if (!IsSpawned || !IsServer)
+        if (!IsSpawned || !IsServer || !IsGameplayRunning)
             return false;
 
         if (!puzzle.TryAcquireArtifact())
             return false;
 
         state.Value = (int)puzzle.CurrentState;
-
-        Debug.Log("[NetworkMission] Artifact acquired.");
-
         return true;
     }
 
     // ==========================================
-    // EXTRACTION
+    // VICTORY
     // ==========================================
 
     public bool CompleteMissionOnServer()
     {
-        if (!IsSpawned || !IsServer)
-            return false;
-
-        if (CurrentState == SecurityPuzzleState.Completed)
+        if (!IsSpawned || !IsServer || !IsGameplayRunning)
             return false;
 
         if (!puzzle.TryCompleteMission())
             return false;
 
+        FinishClock(2);
+
         state.Value = (int)puzzle.CurrentState;
 
-        Debug.Log("[NetworkMission] Mission completed.");
-
+        Debug.Log("[NetworkMission] Victory.");
         return true;
     }
 
     // ==========================================
-    // STATE SYNC
+    // GAME OVER
+    // ==========================================
+
+    public bool FailMissionOnServer()
+    {
+        if (!IsSpawned || !IsServer || !IsGameplayRunning)
+            return false;
+
+        FinishClock(3);
+
+        Debug.Log("[NetworkMission] Game Over.");
+        return true;
+    }
+
+    private void FinishClock(byte resultPhase)
+    {
+        MissionClockState result = clock.Value;
+
+        result.Elapsed = Math.Max(
+            0d,
+            networkManager.ServerTime.Time - result.StartTime
+        );
+
+        result.Phase = resultPhase;
+        clock.Value = result;
+    }
+
+    // ==========================================
+    // NETWORK SYNC
     // ==========================================
 
     private void OnStateChanged(int previous, int current)
@@ -91,8 +280,35 @@ public class NetworkMissionState : NetworkBehaviour
         StateChanged?.Invoke((SecurityPuzzleState)current);
     }
 
+    private void OnClockChanged(
+        MissionClockState previous,
+        MissionClockState current)
+    {
+        lastDisplayedSecond = -1;
+        UpdateTimerUI();
+
+        StateChanged?.Invoke(CurrentState);
+
+        if (current.Phase == 3 && previous.Phase != 3)
+            MissionLost?.Invoke();
+    }
+
     public override void OnNetworkDespawn()
     {
         state.OnValueChanged -= OnStateChanged;
+        clock.OnValueChanged -= OnClockChanged;
+
+        if (networkManager != null && IsServer)
+        {
+            networkManager.OnClientDisconnectCallback -=
+                OnClientDisconnected;
+        }
+
+        readyClients.Clear();
+
+        if (Instance == this)
+            Instance = null;
+
+        networkManager = null;
     }
 }

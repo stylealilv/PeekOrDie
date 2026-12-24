@@ -1,6 +1,8 @@
 ﻿using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Unity.Netcode;
 
 public class VictoryManager : MonoBehaviour
 {
@@ -12,17 +14,18 @@ public class VictoryManager : MonoBehaviour
     [Header("Victory UI")]
     [SerializeField] private GameObject victoryPanel;
     [SerializeField] private GameObject nextLevelButton;
+    [SerializeField] private GameObject restartLevelButton;
 
     [Header("Victory Time UI")]
     [SerializeField] private TMP_Text completionTimeText;
     [SerializeField] private TMP_Text bestTimeText;
 
-    [Header("Next Level Settings")]
-    [Tooltip("Để trống nếu đây là Level cuối cùng.")]
+    [Header("Singleplayer Next Level")]
     [SerializeField] private string nextLevelSceneName = "Level 2";
 
     private bool isVictory;
     private bool multiplayerVictory;
+    private bool returningToMenu;
 
     public bool IsVictory => isVictory;
 
@@ -41,6 +44,7 @@ public class VictoryManager : MonoBehaviour
     {
         isVictory = false;
         multiplayerVictory = false;
+        returningToMenu = false;
 
         if (timerTextObject != null)
             timerTextObject.SetActive(true);
@@ -48,11 +52,21 @@ public class VictoryManager : MonoBehaviour
         if (victoryPanel != null)
             victoryPanel.SetActive(false);
 
-        if (nextLevelButton != null)
+        if (restartLevelButton != null)
+            restartLevelButton.SetActive(true);
+
+        NetworkManager manager = NetworkManager.Singleton;
+
+        bool isMultiplayer =
+            manager != null && manager.IsListening;
+
+        if (isMultiplayer)
         {
-            nextLevelButton.SetActive(
-                !string.IsNullOrWhiteSpace(nextLevelSceneName)
-            );
+            ConfigureMultiplayerButtons();
+        }
+        else
+        {
+            ConfigureSingleplayerButtons();
         }
     }
 
@@ -66,7 +80,7 @@ public class VictoryManager : MonoBehaviour
     }
 
     // ==========================================
-    // SINGLEPLAYER VICTORY
+    // SINGLEPLAYER
     // ==========================================
 
     public void ShowVictory()
@@ -76,38 +90,148 @@ public class VictoryManager : MonoBehaviour
 
         multiplayerVictory = false;
 
-        UpdateVictoryTimeUI();
-
+        UpdateSingleplayerTimeUI();
+        ConfigureSingleplayerButtons();
         DisplayVictory();
     }
 
+    private void ConfigureSingleplayerButtons()
+    {
+        if (nextLevelButton != null)
+        {
+            nextLevelButton.SetActive(
+                !string.IsNullOrWhiteSpace(nextLevelSceneName)
+            );
+
+            Button button = nextLevelButton.GetComponent<Button>();
+
+            if (button != null)
+                button.interactable = true;
+        }
+
+        if (restartLevelButton != null)
+        {
+            restartLevelButton.SetActive(true);
+
+            Button button =
+                restartLevelButton.GetComponent<Button>();
+
+            if (button != null)
+                button.interactable = true;
+        }
+    }
+
+    private void UpdateSingleplayerTimeUI()
+    {
+        LevelTimer timer = LevelTimer.Instance;
+
+        if (timer == null)
+        {
+            Debug.LogError("[Victory] Không tìm thấy LevelTimer!");
+
+            if (completionTimeText != null)
+                completionTimeText.text = "Thời gian: --:--:--";
+
+            if (bestTimeText != null)
+                bestTimeText.text = "Kỉ lục: --:--:--";
+
+            return;
+        }
+
+        float completionTime = timer.ElapsedSeconds;
+        float bestTime = timer.CompleteAndGetBestTime();
+
+        SetTimeTexts(completionTime, bestTime);
+    }
+
     // ==========================================
-    // MULTIPLAYER VICTORY
+    // MULTIPLAYER
     // ==========================================
 
-    public void ShowMultiplayerVictory()
+    public void ShowMultiplayerVictory(float completionTime)
     {
         if (isVictory)
             return;
 
         multiplayerVictory = true;
 
-        // Chưa ghi kỉ lục Multiplayer.
-        if (completionTimeText != null)
-            completionTimeText.text = "Nhiệm vụ hoàn thành!";
+        string recordKey =
+            "Multiplayer_" + SceneManager.GetActiveScene().name;
 
-        if (bestTimeText != null)
-            bestTimeText.text = string.Empty;
+        float bestTime = LevelTimeRecordManager.RecordCompletion(
+            recordKey,
+            completionTime
+        );
 
-        if (nextLevelButton != null)
-            nextLevelButton.SetActive(false);
-
+        SetTimeTexts(completionTime, bestTime);
+        ConfigureMultiplayerButtons();
         DisplayVictory();
     }
 
+    private void ConfigureMultiplayerButtons()
+    {
+        NetworkManager manager = NetworkManager.Singleton;
+
+        bool isHost =
+            manager != null && manager.IsHost;
+
+        NetworkLevelLauncher launcher = GetNetworkLauncher();
+
+        // Launcher chỉ trả về true ở Level 1
+        // khi có scene tiếp theo hợp lệ.
+        bool hasNextLevel =
+            launcher != null &&
+            launcher.HasNextMultiplayerLevel;
+
+        // Next Level ẩn hoàn toàn ở Level 2.
+        if (nextLevelButton != null)
+        {
+            nextLevelButton.SetActive(hasNextLevel);
+
+            Button button =
+                nextLevelButton.GetComponent<Button>();
+
+            if (button != null)
+                button.interactable = isHost && hasNextLevel;
+        }
+
+        // Chơi lại luôn hiện.
+        // Host bấm được, Client bị khóa.
+        if (restartLevelButton != null)
+        {
+            restartLevelButton.SetActive(true);
+
+            Button button =
+                restartLevelButton.GetComponent<Button>();
+
+            if (button != null)
+                button.interactable = isHost;
+        }
+    }
+
     // ==========================================
-    // SHARED VICTORY UI
+    // TIME UI
     // ==========================================
+
+    private void SetTimeTexts(
+        float completionTime,
+        float bestTime
+    )
+    {
+        if (completionTimeText != null)
+        {
+            completionTimeText.text =
+                "Thời gian: " +
+                LevelTimer.FormatTime(completionTime);
+        }
+
+        if (bestTimeText != null)
+        {
+            bestTimeText.text =
+                "Kỉ lục: " +
+                LevelTimer.FormatTime(bestTime);
+        }
+    }
 
     private void DisplayVictory()
     {
@@ -120,70 +244,43 @@ public class VictoryManager : MonoBehaviour
 
         if (victoryPanel != null)
             victoryPanel.SetActive(true);
-
-        Debug.Log("[Victory] Hiện bảng thắng.");
     }
 
     // ==========================================
-    // SINGLEPLAYER TIME RECORD
-    // ==========================================
-
-    private void UpdateVictoryTimeUI()
-    {
-        string sceneName =
-            SceneManager.GetActiveScene().name;
-
-        LevelTimer timer = LevelTimer.Instance;
-
-        if (timer == null)
-        {
-            Debug.LogError(
-                "[Victory] Không tìm thấy LevelTimer!"
-            );
-
-            if (completionTimeText != null)
-                completionTimeText.text = "Thời gian: --:--:--";
-
-            if (bestTimeText != null)
-                bestTimeText.text = "Kỉ lục: --:--:--";
-
-            return;
-        }
-
-        float completionTime = timer.ElapsedSeconds;
-
-        timer.CompleteAndGetBestTime();
-
-        bool hasBest =
-            LevelTimeRecordManager.TryGetBestTime(
-                sceneName,
-                out float bestTime
-            );
-
-        if (completionTimeText != null)
-        {
-            completionTimeText.text =
-                "Thời gian: " +
-                LevelTimer.FormatTime(completionTime);
-        }
-
-        if (bestTimeText != null)
-        {
-            bestTimeText.text = hasBest
-                ? "Kỉ lục: " + LevelTimer.FormatTime(bestTime)
-                : "Kỉ lục: --:--:--";
-        }
-    }
-
-    // ==========================================
-    // NEXT LEVEL - SINGLEPLAYER
+    // NEXT LEVEL
     // ==========================================
 
     public void NextLevel()
     {
-        if (!isVictory || multiplayerVictory)
+        if (!isVictory)
             return;
 
+        if (multiplayerVictory)
+        {
+            NetworkManager manager = NetworkManager.Singleton;
+
+            if (manager == null || !manager.IsHost)
+                return;
+
+            NetworkLevelLauncher launcher = GetNetworkLauncher();
+
+            if (launcher == null)
+            {
+                Debug.LogError(
+                    "[Victory] Không tìm thấy NetworkLevelLauncher!"
+                );
+
+                return;
+            }
+
+            if (!launcher.HasNextMultiplayerLevel)
+                return;
+
+            launcher.StartNextMultiplayerLevel();
+            return;
+        }
+
+        // Singleplayer
         if (string.IsNullOrWhiteSpace(nextLevelSceneName))
             return;
 
@@ -198,20 +295,107 @@ public class VictoryManager : MonoBehaviour
 
         Time.timeScale = 1f;
 
-        GameSaveSystem.Instance.GoToNextLevel(
-            nextLevelSceneName
+        GameSaveSystem.Instance.GoToNextLevel(nextLevelSceneName);
+    }
+
+    // ==========================================
+    // RESTART
+    // ==========================================
+
+    public void RestartLevel()
+    {
+        if (!isVictory || returningToMenu)
+            return;
+
+        if (multiplayerVictory)
+        {
+            NetworkManager manager = NetworkManager.Singleton;
+
+            if (manager == null || !manager.IsHost)
+                return;
+
+            NetworkLevelLauncher launcher = GetNetworkLauncher();
+
+            if (launcher == null)
+            {
+                Debug.LogError(
+                    "[Victory] Không tìm thấy NetworkLevelLauncher!"
+                );
+
+                return;
+            }
+
+            launcher.RestartMultiplayerLevel();
+            return;
+        }
+
+        RestartCurrentLevel();
+    }
+
+    private void RestartCurrentLevel()
+    {
+        Time.timeScale = 1f;
+
+        SceneManager.LoadScene(
+            SceneManager.GetActiveScene().name
         );
     }
 
     // ==========================================
-    // MAIN MENU - SINGLEPLAYER
+    // NETWORK LAUNCHER
     // ==========================================
 
-    public void ReturnToMainMenu()
+    private NetworkLevelLauncher GetNetworkLauncher()
     {
-        if (!isVictory || multiplayerVictory)
+        NetworkManager manager = NetworkManager.Singleton;
+
+        if (manager == null)
+            return null;
+
+        return manager.GetComponent<NetworkLevelLauncher>();
+    }
+
+    // ==========================================
+    // MAIN MENU
+    // ==========================================
+
+    public async void ReturnToMainMenu()
+    {
+        if (!isVictory || returningToMenu)
             return;
 
+        if (multiplayerVictory)
+        {
+            MultiplayerSessionManager sessionManager =
+                MultiplayerSessionManager.Instance;
+
+            if (sessionManager == null)
+            {
+                Debug.LogError(
+                    "[Victory] Không tìm thấy Session Manager!"
+                );
+
+                return;
+            }
+
+            returningToMenu = true;
+
+            bool success =
+                await sessionManager.ReturnToMainMenuAsync();
+
+            if (!success)
+            {
+                returningToMenu = false;
+
+                Debug.LogError(
+                    "[Victory] Không thể về MainMenu."
+                );
+            }
+
+            return;
+        }
+
+        // Singleplayer
         if (GameSaveSystem.Instance == null)
         {
             Debug.LogError(
@@ -233,20 +417,6 @@ public class VictoryManager : MonoBehaviour
         {
             GameSaveSystem.Instance.ReturnToMainMenuAfterGameOver();
         }
-    }
-
-    // ==========================================
-    // RESTART - SINGLEPLAYER
-    // ==========================================
-
-    private void RestartCurrentLevel()
-    {
-        Time.timeScale = 1f;
-
-        string currentScene =
-            SceneManager.GetActiveScene().name;
-
-        SceneManager.LoadScene(currentScene);
     }
 
     private void OnDestroy()
