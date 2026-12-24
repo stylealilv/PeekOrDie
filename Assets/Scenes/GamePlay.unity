@@ -7232,7 +7232,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 60c7f6f96a2e7c743b8efc7942f3a5ce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VictoryManager
-  gameplayHUD: {fileID: 0}
+  timerTextObject: {fileID: 861805470}
   victoryPanel: {fileID: 363746889}
   nextLevelButton: {fileID: 645342528}
   completionTimeText: {fileID: 1392023350}
@@ -13923,11 +13923,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5680763182257597944, guid: 35c8abf8640121948804691b3d95d528, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.05
+      value: 0.7
       objectReference: {fileID: 0}
     - target: {fileID: 5680763182257597944, guid: 35c8abf8640121948804691b3d95d528, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -3.25
+      value: -3
       objectReference: {fileID: 0}
     - target: {fileID: 5680763182257597944, guid: 35c8abf8640121948804691b3d95d528, type: 3}
       propertyPath: m_LocalPosition.z

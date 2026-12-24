@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -19,7 +18,6 @@ public class PlayerNoise : MonoBehaviour
 
     private float footstepTimer;
 
-    // Các hệ thống khác, ví dụ Guard, có thể đăng ký nhận sự kiện này.
     public static event Action<Vector2, float> OnNoiseEmitted;
 
     private void Awake()
@@ -34,15 +32,9 @@ public class PlayerNoise : MonoBehaviour
 
     private void CheckFootstepNoise()
     {
-        // Không đứng trên sàn gỗ thì không phát Noise.
-        if (woodenFloorColliders.Count == 0)
-        {
-            footstepTimer = 0f;
-            return;
-        }
-
-        // Đang Crouch hoặc đứng yên thì không phát Noise.
-        if (playerMovement.IsCrouching || !playerMovement.IsMoving)
+        if (woodenFloorColliders.Count == 0 ||
+            playerMovement.IsCrouching ||
+            !playerMovement.IsMoving)
         {
             footstepTimer = 0f;
             return;
@@ -50,28 +42,21 @@ public class PlayerNoise : MonoBehaviour
 
         footstepTimer += Time.deltaTime;
 
-        if (footstepTimer >= footstepInterval)
-        {
-            footstepTimer = 0f;
-            EmitNoise();
-        }
+        if (footstepTimer < footstepInterval)
+            return;
+
+        footstepTimer = 0f;
+
+        EmitAt(transform.position, noiseRadius);
     }
 
-    private void EmitNoise()
+    public static void EmitAt(Vector2 position, float radius)
     {
-        Vector2 noisePosition = transform.position;
+        OnNoiseEmitted?.Invoke(position, radius);
 
-        OnNoiseEmitted?.Invoke(noisePosition, noiseRadius);
-
-        Debug.Log(
-            $"Player phát ra tiếng động! " +
-            $"Vị trí: {noisePosition}, Bán kính: {noiseRadius}"
-        );
-
-        // Hiển thị bán kính Noise trong Scene khi bật Gizmos.
         Debug.DrawRay(
-            noisePosition,
-            Vector2.up * noiseRadius,
+            position,
+            Vector2.up * radius,
             Color.yellow,
             0.5f
         );
@@ -79,13 +64,8 @@ public class PlayerNoise : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        WoodenFloor woodenFloor =
-            other.GetComponentInParent<WoodenFloor>();
-
-        if (woodenFloor != null)
-        {
+        if (other.GetComponentInParent<WoodenFloor>() != null)
             woodenFloorColliders.Add(other);
-        }
     }
 
     private void OnTriggerExit2D(Collider2D other)

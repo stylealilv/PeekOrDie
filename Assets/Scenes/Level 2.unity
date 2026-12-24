@@ -8550,7 +8550,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 60c7f6f96a2e7c743b8efc7942f3a5ce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VictoryManager
-  gameplayHUD: {fileID: 0}
+  timerTextObject: {fileID: 2042032639}
   victoryPanel: {fileID: 363746889}
   nextLevelButton: {fileID: 0}
   completionTimeText: {fileID: 458615284}

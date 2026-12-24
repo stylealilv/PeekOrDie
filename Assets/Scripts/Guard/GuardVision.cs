@@ -273,9 +273,9 @@ public class GuardVision : MonoBehaviour
     // ==========================================
 
     private void ApplyVisionDirection(
-        Vector2 baseDirection,
-        float offsetAngle
-    )
+    Vector2 baseDirection,
+    float offsetAngle
+)
     {
         if (baseDirection.sqrMagnitude < 0.0001f)
             return;
@@ -285,12 +285,11 @@ public class GuardVision : MonoBehaviour
             baseDirection.x
         ) * Mathf.Rad2Deg - 90f;
 
-        transform.localRotation =
-            Quaternion.Euler(
-                0f,
-                0f,
-                baseAngle + offsetAngle
-            );
+        transform.rotation = Quaternion.Euler(
+            0f,
+            0f,
+            baseAngle + offsetAngle
+        );
     }
 
     // ==========================================
