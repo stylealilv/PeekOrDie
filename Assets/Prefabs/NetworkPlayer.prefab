@@ -249,7 +249,7 @@ MonoBehaviour:
   RotationInterpolationType: 0
   ScaleInterpolationType: 0
   PositionLerpSmoothing: 1
-  PositionMaxInterpolationTime: 0.05
+  PositionMaxInterpolationTime: 0.1
   RotationLerpSmoothing: 1
   RotationMaxInterpolationTime: 0.1
   ScaleLerpSmoothing: 1
@@ -295,16 +295,16 @@ MonoBehaviour:
   sendInterval: 0.05
   noiseRadius: 5
   footstepInterval: 0.5
-  spriteRenderer: {fileID: 0}
+  spriteRenderer: {fileID: 2793740670919609195}
   hostColor: {r: 1, g: 0.9815198, b: 0, a: 1}
   clientColor: {r: 0, g: 1, b: 1, a: 1}
   crouchColor: {r: 0.6, g: 0.6, b: 0.6, a: 1}
-  visualRoot: {fileID: 0}
-  enableVisualPrediction: 0
+  visualRoot: {fileID: 2689345418166682691}
+  enableVisualPrediction: 1
   maxVisualLead: 0.4
   correctionDeadZone: 0.12
-  correctionRate: 4
-  stopCorrectionSpeed: 8
+  correctionRate: 3
+  stopCorrectionSpeed: 6
   snapDistance: 1.5
 --- !u!114 &2991694012038433454
 MonoBehaviour:
