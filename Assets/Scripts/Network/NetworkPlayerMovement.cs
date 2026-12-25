@@ -36,10 +36,11 @@ public class NetworkPlayerMovement : NetworkBehaviour
 
     private Rigidbody2D rb;
 
-    private Vector2 serverInput;
+    private Vector2 localInput;
     private Vector2 lastSentInput;
 
     private bool localCrouching;
+    private bool localRunning;
 
     private bool lastSentCrouching;
     private bool lastSentRunning;
@@ -72,8 +73,25 @@ public class NetworkPlayerMovement : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-        // Host xử lý vật lý của tất cả Player.
-        rb.simulated = IsServer;
+        if (IsOwner)
+        {
+            // Người sở hữu điều khiển Player của mình.
+            rb.bodyType = RigidbodyType2D.Dynamic;
+            rb.simulated = true;
+            rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        }
+        else if (IsServer)
+        {
+            // Bản Player Client trên Host giữ Collider
+            // để Host có thể kiểm tra các tương tác.
+            rb.bodyType = RigidbodyType2D.Kinematic;
+            rb.simulated = true;
+        }
+        else
+        {
+            // Player của người khác được NetworkTransform hiển thị.
+            rb.simulated = false;
+        }
 
         localCrouching = isCrouching.Value;
 
@@ -92,12 +110,15 @@ public class NetworkPlayerMovement : NetworkBehaviour
 
         if (!IsGameplayRunning)
         {
+            localInput = Vector2.zero;
+            localRunning = false;
+
             sendTimer = 0f;
             hasSentInput = false;
             return;
         }
 
-        Vector2 input = new Vector2(
+        localInput = new Vector2(
             Input.GetAxisRaw("Horizontal"),
             Input.GetAxisRaw("Vertical")
         ).normalized;
@@ -117,46 +138,46 @@ public class NetworkPlayerMovement : NetworkBehaviour
         if (holdingShift)
             localCrouching = false;
 
-        bool running =
+        localRunning =
             holdingShift &&
             !localCrouching &&
-            input.sqrMagnitude > 0f;
+            localInput.sqrMagnitude > 0f;
 
         if (previousCrouching != localCrouching)
             UpdateVisual();
 
         sendTimer += Time.deltaTime;
 
-        // Gửi ngay khi nhấn, thả hoặc đổi hướng.
         bool inputChanged =
             !hasSentInput ||
-            input != lastSentInput ||
+            localInput != lastSentInput ||
             localCrouching != lastSentCrouching ||
-            running != lastSentRunning;
+            localRunning != lastSentRunning;
 
-        // Gửi lại định kỳ trong lúc giữ input.
         bool intervalReached =
             sendTimer >= Mathf.Max(0.01f, sendInterval);
 
         if (!inputChanged && !intervalReached)
             return;
 
-        SubmitInputRpc(
-            input,
+        // Host dùng trạng thái này cho tiếng động
+        // và các thành phần đang đọc trạng thái Player.
+        SubmitStateRpc(
+            localInput,
             localCrouching,
-            running
+            localRunning
         );
 
-        lastSentInput = input;
+        lastSentInput = localInput;
         lastSentCrouching = localCrouching;
-        lastSentRunning = running;
+        lastSentRunning = localRunning;
 
         hasSentInput = true;
         sendTimer = 0f;
     }
 
     [Rpc(SendTo.Server, RequireOwnership = true)]
-    private void SubmitInputRpc(
+    private void SubmitStateRpc(
         Vector2 input,
         bool crouching,
         bool running)
@@ -164,10 +185,11 @@ public class NetworkPlayerMovement : NetworkBehaviour
         if (!IsServer || !IsGameplayRunning)
             return;
 
-        serverInput = Vector2.ClampMagnitude(input, 1f);
+        Vector2 checkedInput =
+            Vector2.ClampMagnitude(input, 1f);
 
         isCrouching.Value = crouching;
-        isMoving.Value = serverInput.sqrMagnitude > 0f;
+        isMoving.Value = checkedInput.sqrMagnitude > 0f;
 
         isRunning.Value =
             running &&
@@ -177,34 +199,43 @@ public class NetworkPlayerMovement : NetworkBehaviour
 
     private void FixedUpdate()
     {
-        if (!IsSpawned || !IsServer)
+        if (!IsSpawned)
             return;
 
-        if (!IsGameplayRunning)
+        if (IsOwner)
         {
-            serverInput = Vector2.zero;
-            rb.linearVelocity = Vector2.zero;
-            return;
+            if (!IsGameplayRunning)
+            {
+                localInput = Vector2.zero;
+                rb.linearVelocity = Vector2.zero;
+            }
+            else
+            {
+                float speed;
+
+                if (localCrouching)
+                    speed = crouchSpeed;
+                else if (localRunning)
+                    speed = runSpeed;
+                else
+                    speed = walkSpeed;
+
+                rb.linearVelocity = localInput * speed;
+            }
         }
 
-        float speed;
-
-        if (isCrouching.Value)
+        // Host tiếp tục phát tiếng động cho Guard.
+        if (IsServer)
         {
-            speed = crouchSpeed;
+            if (IsGameplayRunning)
+            {
+                CheckFootstepNoise();
+            }
+            else
+            {
+                footstepTimer = 0f;
+            }
         }
-        else if (isRunning.Value)
-        {
-            speed = runSpeed;
-        }
-        else
-        {
-            speed = walkSpeed;
-        }
-
-        rb.linearVelocity = serverInput * speed;
-
-        CheckFootstepNoise();
     }
 
     private void CheckFootstepNoise()
@@ -231,7 +262,7 @@ public class NetworkPlayerMovement : NetworkBehaviour
         footstepTimer = 0f;
 
         PlayerNoise.EmitAt(
-            rb.position,
+            transform.position,
             noiseRadius
         );
     }
@@ -242,9 +273,7 @@ public class NetworkPlayerMovement : NetworkBehaviour
             return;
 
         if (other.GetComponentInParent<WoodenFloor>() != null)
-        {
             woodenFloors.Add(other);
-        }
     }
 
     private void OnTriggerExit2D(Collider2D other)
@@ -253,8 +282,8 @@ public class NetworkPlayerMovement : NetworkBehaviour
     }
 
     private void OnCrouchChanged(
-        bool oldValue,
-        bool newValue)
+        bool previous,
+        bool current)
     {
         UpdateVisual();
     }
@@ -265,7 +294,7 @@ public class NetworkPlayerMovement : NetworkBehaviour
             return;
 
         bool crouching =
-            IsOwner && !IsServer
+            IsOwner
                 ? localCrouching
                 : isCrouching.Value;
 
@@ -285,10 +314,18 @@ public class NetworkPlayerMovement : NetworkBehaviour
     {
         isCrouching.OnValueChanged -= OnCrouchChanged;
 
-        serverInput = Vector2.zero;
+        if (rb != null && rb.simulated &&
+            rb.bodyType == RigidbodyType2D.Dynamic)
+        {
+            rb.linearVelocity = Vector2.zero;
+        }
+
+        localInput = Vector2.zero;
         lastSentInput = Vector2.zero;
 
         localCrouching = false;
+        localRunning = false;
+
         lastSentCrouching = false;
         lastSentRunning = false;
         hasSentInput = false;

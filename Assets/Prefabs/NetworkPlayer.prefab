@@ -254,7 +254,7 @@ MonoBehaviour:
   RotationMaxInterpolationTime: 0.1
   ScaleLerpSmoothing: 1
   ScaleMaxInterpolationTime: 0.1
-  AuthorityMode: 0
+  AuthorityMode: 1
   TickSyncChildren: 0
   UseUnreliableDeltas: 0
   SyncPositionX: 1
@@ -299,13 +299,6 @@ MonoBehaviour:
   hostColor: {r: 1, g: 0.9815198, b: 0, a: 1}
   clientColor: {r: 0, g: 1, b: 1, a: 1}
   crouchColor: {r: 0.6, g: 0.6, b: 0.6, a: 1}
-  visualRoot: {fileID: 2689345418166682691}
-  enableVisualPrediction: 1
-  maxVisualLead: 0.4
-  correctionDeadZone: 0.12
-  correctionRate: 3
-  stopCorrectionSpeed: 6
-  snapDistance: 1.5
 --- !u!114 &2991694012038433454
 MonoBehaviour:
   m_ObjectHideFlags: 0
