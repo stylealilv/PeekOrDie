@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -16,11 +17,32 @@ public class MultiplayerSessionManager : MonoBehaviour
     private ulong localClientId;
 
     public bool IsBusy { get; private set; }
+
     public bool IsInSession => session != null;
-    public bool IsHost => session != null && session.IsHost;
+
+    public bool IsHost =>
+        session != null && session.IsHost;
 
     public string JoinCode =>
         session != null ? session.Code : string.Empty;
+
+    public int PlayerCount =>
+        session != null ? session.PlayerCount : 0;
+
+    public int MaxPlayers =>
+        session != null ? session.MaxPlayers : 2;
+
+    private string ReconnectKey =>
+        "PeekOrDie.Reconnect." +
+        AuthenticationService.Instance.PlayerId;
+
+    [Serializable]
+    private class ReconnectInfo
+    {
+        public string sessionId;
+        public string code;
+        public string sessionType;
+    }
 
     private void Awake()
     {
@@ -34,40 +56,111 @@ public class MultiplayerSessionManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
+    // ==========================================
+    // AUTHENTICATION
+    // ==========================================
+
     private async Task InitializeServices()
-    {
+{
 #if UNITY_EDITOR
-        const string profile = "EditorHost";
+    string profile = "EditorHost";
 #else
-        const string profile = "BuildClient";
+    string buildFolder =
+        System.IO.Directory.GetParent(
+            Application.dataPath
+        )?.Name;
+
+    string profile = buildFolder == "BuildHost"
+        ? "BuildHost"
+        : "BuildClient";
 #endif
 
-        if (UnityServices.State !=
-            ServicesInitializationState.Initialized)
-        {
-            var options = new InitializationOptions();
-            options.SetProfile(profile);
+    if (UnityServices.State !=
+        ServicesInitializationState.Initialized)
+    {
+        var options = new InitializationOptions();
+        options.SetProfile(profile);
 
-            await UnityServices.InitializeAsync(options);
-        }
+        await UnityServices.InitializeAsync(options);
+    }
 
-        if (AuthenticationService.Instance.Profile != profile)
-        {
-            throw new InvalidOperationException(
-                "Unity Services đã được khởi tạo bằng profile khác."
-            );
-        }
-
-        if (!AuthenticationService.Instance.IsSignedIn)
-        {
-            await AuthenticationService.Instance
-                .SignInAnonymouslyAsync();
-        }
-
-        Debug.Log(
-            $"[Multiplayer] Profile: {profile}\n" +
-            $"Player ID: {AuthenticationService.Instance.PlayerId}"
+    if (AuthenticationService.Instance.Profile != profile)  
+    {
+        throw new InvalidOperationException(
+            "Unity Services đã khởi tạo bằng profile khác."
         );
+    }
+
+    if (!AuthenticationService.Instance.IsSignedIn)
+    {
+        await AuthenticationService.Instance
+            .SignInAnonymouslyAsync();
+    }
+
+    Debug.Log(
+        $"[Multiplayer] Profile: {profile}\n" +
+        $"Player ID: {AuthenticationService.Instance.PlayerId}"
+    );
+}
+
+    // ==========================================
+    // RECONNECT DATA
+    // ==========================================
+
+    private void SaveReconnectInfo()
+    {
+        if (session == null || session.IsHost)
+            return;
+
+        var info = new ReconnectInfo
+        {
+            sessionId = session.Id,
+            code = session.Code,
+            sessionType = session.Type
+        };
+
+        PlayerPrefs.SetString(
+            ReconnectKey,
+            JsonUtility.ToJson(info)
+        );
+
+        PlayerPrefs.Save();
+    }
+
+    private ReconnectInfo LoadReconnectInfo()
+    {
+        if (!PlayerPrefs.HasKey(ReconnectKey))
+            return null;
+
+        try
+        {
+            string json = PlayerPrefs.GetString(ReconnectKey);
+
+            return JsonUtility.FromJson<ReconnectInfo>(json);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning(
+                "[Multiplayer] Không đọc được thông tin reconnect: " +
+                exception.Message
+            );
+
+            return null;
+        }
+    }
+
+    private void ClearReconnectInfo(string sessionId)
+    {
+        if (!AuthenticationService.Instance.IsSignedIn)
+            return;
+
+        ReconnectInfo info = LoadReconnectInfo();
+
+        if (info == null || info.sessionId != sessionId)
+            return;
+
+        PlayerPrefs.DeleteKey(ReconnectKey);
+        PlayerPrefs.Save();
     }
 
     // ==========================================
@@ -102,7 +195,7 @@ public class MultiplayerSessionManager : MonoBehaviour
             WatchConnection();
 
             Debug.Log(
-                $"[Multiplayer] Host PASS. Code: {session.Code}"
+                $"[Multiplayer] HOST PASS. Code: {session.Code}"
             );
 
             return true;
@@ -119,14 +212,16 @@ public class MultiplayerSessionManager : MonoBehaviour
     }
 
     // ==========================================
-    // JOIN
+    // JOIN / RECONNECT
     // ==========================================
 
     public async Task<bool> JoinAsync(string code)
     {
         if (IsBusy || IsInSession ||
             string.IsNullOrWhiteSpace(code))
+        {
             return false;
+        }
 
         IsBusy = true;
 
@@ -134,19 +229,70 @@ public class MultiplayerSessionManager : MonoBehaviour
         {
             await InitializeServices();
 
-            session = await MultiplayerService.Instance
-                .JoinSessionByCodeAsync(
-                    code.Trim().ToUpperInvariant()
+            string normalizedCode =
+                code.Trim().ToUpperInvariant();
+
+            ReconnectInfo savedInfo = LoadReconnectInfo();
+
+            bool canCheckReconnect =
+                savedInfo != null &&
+                !string.IsNullOrWhiteSpace(savedInfo.sessionId) &&
+                !string.IsNullOrWhiteSpace(savedInfo.sessionType) &&
+                string.Equals(
+                    savedInfo.code,
+                    normalizedCode,
+                    StringComparison.OrdinalIgnoreCase
                 );
 
+            bool reconnect = false;
+
+            if (canCheckReconnect)
+            {
+                var joinedIds = await MultiplayerService.Instance
+                    .GetJoinedSessionIdsAsync();
+
+                reconnect = joinedIds.Contains(
+                    savedInfo.sessionId
+                );
+            }
+
+            if (reconnect)
+            {
+                Debug.Log(
+                    "[Multiplayer] Đang reconnect phòng cũ..."
+                );
+
+                var options = new ReconnectSessionOptions
+                {
+                    Type = savedInfo.sessionType
+                };
+
+                session = await MultiplayerService.Instance
+                    .ReconnectToSessionAsync(
+                        savedInfo.sessionId,
+                        options
+                    );
+
+                Debug.Log("[Multiplayer] RECONNECT PASS");
+            }
+            else
+            {
+                session = await MultiplayerService.Instance
+                    .JoinSessionByCodeAsync(normalizedCode);
+
+                Debug.Log("[Multiplayer] JOIN PASS");
+            }
+
+            SaveReconnectInfo();
             WatchConnection();
 
-            Debug.Log("[Multiplayer] JOIN PASS");
             return true;
         }
         catch (Exception exception)
         {
             Debug.LogException(exception);
+
+            // Giữ thông tin reconnect nếu lỗi mạng tạm thời.
             return false;
         }
         finally
@@ -156,7 +302,7 @@ public class MultiplayerSessionManager : MonoBehaviour
     }
 
     // ==========================================
-    // LEAVE FROM ROOM
+    // LEAVE ROOM
     // ==========================================
 
     public async Task<bool> LeaveAsync()
@@ -164,25 +310,11 @@ public class MultiplayerSessionManager : MonoBehaviour
         if (IsBusy)
             return false;
 
-        if (session == null)
-            return true;
-
         IsBusy = true;
 
         try
         {
-            await session.LeaveAsync();
-
-            session = null;
-            StopWatchingConnection();
-
-            Debug.Log("[Multiplayer] Đã rời phòng.");
-            return true;
-        }
-        catch (Exception exception)
-        {
-            Debug.LogException(exception);
-            return false;
+            return await CloseSessionAsync(false);
         }
         finally
         {
@@ -194,15 +326,16 @@ public class MultiplayerSessionManager : MonoBehaviour
     // RETURN TO MAIN MENU
     // ==========================================
 
-    public async Task<bool> ReturnToMainMenuAsync()
+    public async Task<bool> ReturnToMainMenuAsync(
+        string sceneName = "MainMenu")
     {
         if (IsBusy)
             return false;
 
-        if (!Application.CanStreamedLevelBeLoaded("MainMenu"))
+        if (!Application.CanStreamedLevelBeLoaded(sceneName))
         {
             Debug.LogError(
-                "[Multiplayer] Không tải được MainMenu."
+                $"[Multiplayer] Không tải được {sceneName}."
             );
 
             return false;
@@ -212,30 +345,17 @@ public class MultiplayerSessionManager : MonoBehaviour
 
         try
         {
-            if (session != null)
-            {
-                if (session.IsHost)
-                {
-                    // Host đóng phòng cho mọi người.
-                    await session.AsHost().DeleteAsync();
-                }
-                else
-                {
-                    // Client chỉ rời phòng.
-                    await session.LeaveAsync();
-                }
-            }
+            bool closed = await CloseSessionAsync(false);
 
-            session = null;
-
-            StopWatchingConnection();
-            ShutdownNetworkIfNeeded();
+            if (!closed)
+                return false;
 
             Time.timeScale = 1f;
 
-            Debug.Log("[Multiplayer] Về MainMenu.");
+            SceneManager.LoadScene(sceneName);
 
-            SceneManager.LoadScene("MainMenu");
+            Debug.Log("[Multiplayer] Đã về MainMenu.");
+
             return true;
         }
         catch (Exception exception)
@@ -249,8 +369,57 @@ public class MultiplayerSessionManager : MonoBehaviour
         }
     }
 
+    private async Task<bool> CloseSessionAsync(
+        bool connectionLost)
+    {
+        StopWatchingConnection();
+
+        ISession oldSession = session;
+
+        if (oldSession != null)
+        {
+            string oldSessionId = oldSession.Id;
+
+            try
+            {
+                if (oldSession.IsHost)
+                {
+                    await oldSession.AsHost().DeleteAsync();
+                }
+                else
+                {
+                    await oldSession.LeaveAsync();
+                }
+
+                ClearReconnectInfo(oldSessionId);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning(
+                    "[Multiplayer] Không đóng/rời được phòng: " +
+                    exception.Message
+                );
+
+                if (!connectionLost)
+                {
+                    WatchConnection();
+                    return false;
+                }
+
+                // Khi mất kết nối, giữ dữ liệu reconnect
+                // nếu Unity Cloud vẫn còn membership.
+            }
+        }
+
+        session = null;
+
+        await ShutdownNetworkAsync();
+
+        return true;
+    }
+
     // ==========================================
-    // CONNECTION
+    // NETWORK CONNECTION
     // ==========================================
 
     private void WatchConnection()
@@ -266,6 +435,9 @@ public class MultiplayerSessionManager : MonoBehaviour
 
         networkManager.OnClientDisconnectCallback +=
             HandleClientDisconnected;
+
+        networkManager.OnClientStopped +=
+            HandleClientStopped;
     }
 
     private void StopWatchingConnection()
@@ -274,52 +446,58 @@ public class MultiplayerSessionManager : MonoBehaviour
         {
             networkManager.OnClientDisconnectCallback -=
                 HandleClientDisconnected;
+
+            networkManager.OnClientStopped -=
+                HandleClientStopped;
         }
 
         networkManager = null;
     }
 
-    private async void HandleClientDisconnected(ulong clientId)
+    private void HandleClientDisconnected(ulong clientId)
     {
         if (clientId != localClientId)
             return;
 
+        HandleConnectionLost();
+    }
+
+    private void HandleClientStopped(bool wasHost)
+    {
+        HandleConnectionLost();
+    }
+
+    private async void HandleConnectionLost()
+    {
         if (IsBusy || session == null)
             return;
 
         IsBusy = true;
 
         Debug.LogWarning(
-            "[Multiplayer] Kết nối đã bị ngắt."
+            "[Multiplayer] Kết nối bị ngắt."
         );
 
         try
         {
-            // Thoát khỏi callback trước khi dọn NetworkManager.
+            StopWatchingConnection();
+
+            // Chờ thoát khỏi callback của NGO.
             await Task.Yield();
 
-            try
-            {
-                await session.LeaveAsync();
-            }
-            catch (Exception exception)
-            {
-                // Phòng có thể đã bị Host xóa.
-                Debug.LogWarning(
-                    "[Multiplayer] Không thể rời phòng: " +
-                    exception.Message
-                );
-            }
-
-            session = null;
-
-            StopWatchingConnection();
-            ShutdownNetworkIfNeeded();
+            await CloseSessionAsync(true);
 
             Time.timeScale = 1f;
 
             if (SceneManager.GetActiveScene().name != "MainMenu")
-                SceneManager.LoadScene("MainMenu");
+            {
+                if (Application.CanStreamedLevelBeLoaded("MainMenu"))
+                    SceneManager.LoadScene("MainMenu");
+            }
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
         }
         finally
         {
@@ -327,12 +505,36 @@ public class MultiplayerSessionManager : MonoBehaviour
         }
     }
 
-    private void ShutdownNetworkIfNeeded()
+    private async Task ShutdownNetworkAsync()
     {
         NetworkManager manager = NetworkManager.Singleton;
 
-        if (manager != null && manager.IsListening)
+        if (manager == null)
+            return;
+
+        if (manager.IsListening &&
+            !manager.ShutdownInProgress)
+        {
             manager.Shutdown();
+        }
+
+        float deadline = Time.realtimeSinceStartup + 10f;
+
+        while (manager != null &&
+               (manager.IsListening ||
+                manager.ShutdownInProgress))
+        {
+            if (Time.realtimeSinceStartup >= deadline)
+            {
+                Debug.LogWarning(
+                    "[Multiplayer] Network shutdown chưa hoàn tất."
+                );
+
+                break;
+            }
+
+            await Task.Yield();
+        }
     }
 
     private void OnDestroy()

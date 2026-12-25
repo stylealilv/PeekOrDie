@@ -1,6 +1,6 @@
-﻿
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
+using Unity.Netcode;
 
 public class PauseMenuController : MonoBehaviour
 {
@@ -12,26 +12,34 @@ public class PauseMenuController : MonoBehaviour
     [SerializeField] private OptionsPanelUI optionsPanelUI;
 
     private bool isPaused;
+    private bool multiplayerPause;
+    private bool pauseRequestSent;
+    private bool returningToMenu;
 
     public bool IsPaused => isPaused;
 
     private void Start()
     {
         isPaused = false;
+        multiplayerPause = false;
+        pauseRequestSent = false;
+        returningToMenu = false;
 
         if (pauseMenuPanel != null)
-        {
             pauseMenuPanel.SetActive(false);
-        }
     }
 
     private void Update()
     {
+        if (returningToMenu)
+            return;
+
         if (IsGameEnded())
         {
             if (isPaused)
             {
                 isPaused = false;
+                pauseRequestSent = false;
 
                 if (pauseMenuPanel != null)
                     pauseMenuPanel.SetActive(false);
@@ -39,6 +47,11 @@ public class PauseMenuController : MonoBehaviour
 
             return;
         }
+
+        // Nếu Pause lúc đang chờ bắt đầu nhiệm vụ,
+        // gửi yêu cầu khi đồng hồ đã sẵn sàng.
+        if (isPaused && multiplayerPause && !pauseRequestSent)
+            SendMultiplayerPause();
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -52,9 +65,16 @@ public class PauseMenuController : MonoBehaviour
         }
     }
 
+    private bool IsMultiplayer()
+    {
+        NetworkManager manager = NetworkManager.Singleton;
+
+        return manager != null && manager.IsListening;
+    }
+
     public void TogglePause()
     {
-        if (IsGameEnded())
+        if (IsGameEnded() || returningToMenu)
             return;
 
         if (isPaused)
@@ -65,26 +85,64 @@ public class PauseMenuController : MonoBehaviour
 
     public void PauseGame()
     {
-        if (IsGameEnded() || isPaused)
+        if (IsGameEnded() || isPaused || returningToMenu)
             return;
 
         isPaused = true;
-        Time.timeScale = 0f;
+        multiplayerPause = IsMultiplayer();
+        pauseRequestSent = false;
+
+        if (multiplayerPause)
+        {
+            SendMultiplayerPause();
+        }
+        else
+        {
+            // Singleplayer
+            Time.timeScale = 0f;
+        }
 
         if (pauseMenuPanel != null)
             pauseMenuPanel.SetActive(true);
     }
 
+    private void SendMultiplayerPause()
+    {
+        NetworkMissionState mission =
+            NetworkMissionState.Instance;
+
+        if (mission == null || !mission.IsSpawned)
+            return;
+
+        pauseRequestSent = mission.RequestLocalPause(true);
+    }
+
     public void ResumeGame()
     {
-        if (!isPaused)
+        if (!isPaused || returningToMenu)
             return;
 
         if (optionsPanelUI != null && optionsPanelUI.IsOpen)
             optionsPanelUI.Back();
 
+        if (multiplayerPause)
+        {
+            if (pauseRequestSent &&
+                NetworkMissionState.Instance != null)
+            {
+                NetworkMissionState.Instance
+                    .RequestLocalPause(false);
+            }
+        }
+        else
+        {
+            // Singleplayer
+            Time.timeScale = 1f;
+        }
+
         isPaused = false;
-        Time.timeScale = 1f;
+        multiplayerPause = false;
+        pauseRequestSent = false;
 
         if (pauseMenuPanel != null)
             pauseMenuPanel.SetActive(false);
@@ -98,49 +156,62 @@ public class PauseMenuController : MonoBehaviour
         optionsPanelUI.Open(pauseMenuPanel);
     }
 
-    public void ReturnToMainMenu()
+    // ==========================================
+    // MAIN MENU
+    // ==========================================
+
+    public async void ReturnToMainMenu()
     {
-        if (string.IsNullOrWhiteSpace(mainMenuSceneName))
+        if (returningToMenu)
+            return;
+
+        if (string.IsNullOrWhiteSpace(mainMenuSceneName) ||
+            !Application.CanStreamedLevelBeLoaded(mainMenuSceneName))
         {
-            Debug.LogError("[PauseMenu] Main Menu Scene Name không hợp lệ!");
+            Debug.LogError("[PauseMenu] Không tải được MainMenu.");
             return;
         }
 
-        if (!Application.CanStreamedLevelBeLoaded(mainMenuSceneName))
+        returningToMenu = true;
+
+        MultiplayerSessionManager sessionManager =
+            MultiplayerSessionManager.Instance;
+
+        if (sessionManager != null && sessionManager.IsInSession)
         {
-            Debug.LogError(
-                $"[PauseMenu] Không thể tải Scene '{mainMenuSceneName}'."
-            );
+            bool success =
+                await sessionManager.ReturnToMainMenuAsync(
+                    mainMenuSceneName
+                );
+
+            if (!success)
+            {
+                returningToMenu = false;
+
+                Debug.LogError(
+                    "[PauseMenu] Không thể đóng phiên Multiplayer."
+                );
+            }
+
             return;
         }
 
-        GameSaveSystem saveSystem = GameSaveSystem.Instance;
-
-        if (saveSystem == null)
+        if (IsMultiplayer())
         {
+            returningToMenu = false;
+
             Debug.LogError(
-                "[PauseMenu] GameSaveSystem.Instance đang NULL! Không thể lưu."
-            );
-        }
-        else
-        {
-            Debug.Log(
-                $"[PauseMenu] Trước khi lưu: " +
-                $"HasActiveRun = {saveSystem.HasActiveRun}, " +
-                $"CurrentScene = {saveSystem.CurrentSceneName}"
+                "[PauseMenu] Network đang chạy nhưng không tìm thấy phiên."
             );
 
-            saveSystem.SaveNow();
-
-            Debug.Log(
-                $"[PauseMenu] Đã gọi SaveNow. " +
-                $"HasActiveRun = {saveSystem.HasActiveRun}"
-            );
+            return;
         }
+
+        // Singleplayer
+        if (GameSaveSystem.Instance != null)
+            GameSaveSystem.Instance.SaveNow();
 
         Time.timeScale = 1f;
-
-        Debug.Log("[PauseMenu] Đang chuyển về MainMenu.");
 
         SceneManager.LoadScene(mainMenuSceneName);
     }
@@ -148,6 +219,7 @@ public class PauseMenuController : MonoBehaviour
     public void ExitGame()
     {
         Time.timeScale = 1f;
+
         Application.Quit();
     }
 

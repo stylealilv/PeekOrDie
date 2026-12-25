@@ -15,9 +15,6 @@ EditorBuildSettings:
     path: Assets/Scenes/Level 2.unity
     guid: 12db183b2f74244418f436e8ba400fd0
   - enabled: 1
-    path: Assets/Scenes/MultiplayerGameplay.unity
-    guid: 256acb88200d76347b7dceb43f218812
-  - enabled: 1
     path: Assets/Scenes/GamePlayMultiplayer.unity
     guid: 17a2334f3a93d1040b2df49a54db90e7
   - enabled: 1

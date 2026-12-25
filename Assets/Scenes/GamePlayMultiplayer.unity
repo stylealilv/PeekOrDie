@@ -711,7 +711,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 865248625}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: beb95df6d71a38342a4eb3a925a560b2, type: 3}
   m_Name: 
@@ -2199,7 +2199,7 @@ Transform:
   m_GameObject: {fileID: 417051702}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -3.37, y: -3.4, z: 0}
+  m_LocalPosition: {x: 2.1, y: 3.06, z: 0}
   m_LocalScale: {x: 0.5295565, y: 0.5773201, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2337,7 +2337,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 1805352623}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: beb95df6d71a38342a4eb3a925a560b2, type: 3}
   m_Name: 
@@ -3597,7 +3597,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 1092486837}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: beb95df6d71a38342a4eb3a925a560b2, type: 3}
   m_Name: 
@@ -3608,7 +3608,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 751857898}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: beb95df6d71a38342a4eb3a925a560b2, type: 3}
   m_Name: 
@@ -5428,6 +5428,10 @@ PrefabInstance:
       value: -3.82
       objectReference: {fileID: 0}
     - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
       propertyPath: visionDistance
       value: 1.8
       objectReference: {fileID: 0}
@@ -6065,6 +6069,10 @@ PrefabInstance:
     - target: {fileID: 3265216450458388156, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
       propertyPath: m_LocalPosition.y
       value: 3.52
+      objectReference: {fileID: 0}
+    - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
+      propertyPath: m_Enabled
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
       propertyPath: visionDistance
@@ -8471,6 +8479,10 @@ PrefabInstance:
       value: 3.51
       objectReference: {fileID: 0}
     - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
       propertyPath: visionDistance
       value: 1.5
       objectReference: {fileID: 0}
@@ -8945,6 +8957,10 @@ PrefabInstance:
     - target: {fileID: 3265216450458388156, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
       propertyPath: m_LocalPosition.y
       value: 0.07
+      objectReference: {fileID: 0}
+    - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
+      propertyPath: m_Enabled
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
       propertyPath: visionDistance
@@ -13044,7 +13060,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 1050970884}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: beb95df6d71a38342a4eb3a925a560b2, type: 3}
   m_Name: 
@@ -13748,6 +13764,10 @@ PrefabInstance:
     - target: {fileID: 3265216450458388156, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
       propertyPath: m_LocalPosition.y
       value: -2.25
+      objectReference: {fileID: 0}
+    - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
+      propertyPath: m_Enabled
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3322895521286125943, guid: 7fceabe91623a8a4b93c625957cb4bb3, type: 3}
       propertyPath: visionDistance

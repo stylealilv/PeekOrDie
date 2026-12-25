@@ -18,6 +18,7 @@ public class MultiplayerMenuController : MonoBehaviour
     [Header("Texts")]
     [SerializeField] private TMP_Text joinCodeText;
     [SerializeField] private TMP_Text statusText;
+    [SerializeField] private TMP_Text playerCountText;
 
     [Header("Buttons")]
     [SerializeField] private Button hostButton;
@@ -26,6 +27,9 @@ public class MultiplayerMenuController : MonoBehaviour
     [SerializeField] private Button backButton;
 
     private bool busy;
+
+    private int lastPlayerCount = -1;
+    private int lastMaxPlayers = -1;
 
     private void Start()
     {
@@ -40,6 +44,46 @@ public class MultiplayerMenuController : MonoBehaviour
         RefreshUI();
     }
 
+    private void Update()
+    {
+        if (roomTest == null)
+            roomTest = MultiplayerSessionManager.Instance;
+
+        UpdatePlayerCount();
+    }
+
+    // ==========================================
+    // PLAYER COUNT
+    // ==========================================
+
+    private void UpdatePlayerCount()
+    {
+        int count = roomTest != null
+            ? roomTest.PlayerCount
+            : 0;
+
+        int maxPlayers = roomTest != null
+            ? roomTest.MaxPlayers
+            : 2;
+
+        if (count == lastPlayerCount &&
+            maxPlayers == lastMaxPlayers)
+            return;
+
+        lastPlayerCount = count;
+        lastMaxPlayers = maxPlayers;
+
+        if (playerCountText != null)
+        {
+            playerCountText.text =
+                $"Người chơi: {count}/{maxPlayers}";
+        }
+    }
+
+    // ==========================================
+    // OPEN MULTIPLAYER
+    // ==========================================
+
     public void OpenMultiplayer()
     {
         roomTest = MultiplayerSessionManager.Instance;
@@ -50,7 +94,12 @@ public class MultiplayerMenuController : MonoBehaviour
         if (multiplayerTestPanel != null)
             multiplayerTestPanel.SetActive(true);
 
-        SetStatus("Chưa kết nối.");
+        SetStatus(
+            roomTest != null && roomTest.IsInSession
+                ? "Đã kết nối."
+                : "Chưa kết nối."
+        );
+
         RefreshUI();
     }
 
@@ -82,10 +131,14 @@ public class MultiplayerMenuController : MonoBehaviour
             return;
 
         busy = true;
+
         SetStatus("Đang tạo phòng...");
         RefreshUI();
 
         bool success = await roomTest.HostAsync();
+
+        if (this == null)
+            return;
 
         busy = false;
 
@@ -104,7 +157,9 @@ public class MultiplayerMenuController : MonoBehaviour
 
     public async void Join()
     {
-        if (busy || roomTest == null || joinCodeInput == null)
+        if (busy ||
+            roomTest == null ||
+            joinCodeInput == null)
             return;
 
         if (string.IsNullOrWhiteSpace(joinCodeInput.text))
@@ -114,12 +169,16 @@ public class MultiplayerMenuController : MonoBehaviour
         }
 
         busy = true;
+
         SetStatus("Đang kết nối...");
         RefreshUI();
 
         bool success = await roomTest.JoinAsync(
             joinCodeInput.text
         );
+
+        if (this == null)
+            return;
 
         busy = false;
 
@@ -142,10 +201,14 @@ public class MultiplayerMenuController : MonoBehaviour
             return;
 
         busy = true;
+
         SetStatus("Đang rời phòng...");
         RefreshUI();
 
         bool success = await roomTest.LeaveAsync();
+
+        if (this == null)
+            return;
 
         busy = false;
 
@@ -219,6 +282,8 @@ public class MultiplayerMenuController : MonoBehaviour
                 ? $"Mã phòng: {roomTest.JoinCode}"
                 : "Mã phòng: -----";
         }
+
+        UpdatePlayerCount();
     }
 
     private void SetStatus(string message)

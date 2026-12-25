@@ -602,7 +602,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0, g: 0, b: 0, a: 0.7372549}
+  m_Color: {r: 0, g: 0, b: 0, a: 0.85882354}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -4865,8 +4865,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 40.925, y: -116.1}
-  m_SizeDelta: {x: 175.8507, y: 40.8073}
+  m_AnchoredPosition: {x: 40.523, y: -220.0589}
+  m_SizeDelta: {x: 175.05, y: 47.9251}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &732468139
 MonoBehaviour:
@@ -11595,7 +11595,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "B\u1EA0N \u0110\xC3 B\u1ECA L\xCDNH CANH B\u1EAET!!\nNh\u1EA5n r \u0111\u1EC3 ch\u01A1i l\u1EA1i ho\u1EB7c b\u1EA5m n\xFAt Retry"
+  m_text: "B\u1EA0N \u0110\xC3 B\u1ECA L\xCDNH CANH B\u1EAET!!\n"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

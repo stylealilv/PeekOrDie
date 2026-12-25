@@ -44,6 +44,12 @@ public class NetworkCircuitBreaker : NetworkBehaviour
         if (!IsSpawned || laserDoor == null)
             return;
 
+        NetworkMissionState mission =
+            NetworkMissionState.Instance;
+
+        if (mission == null || !mission.IsGameplayRunning)
+            return;
+
         NetworkManager manager = NetworkManager.Singleton;
 
         if (manager == null || !manager.IsClient)
@@ -59,9 +65,7 @@ public class NetworkCircuitBreaker : NetworkBehaviour
             return;
 
         if (Input.GetKeyDown(KeyCode.E))
-        {
             RequestInteractRpc();
-        }
     }
 
     [Rpc(SendTo.Server, RequireOwnership = false)]
@@ -71,27 +75,29 @@ public class NetworkCircuitBreaker : NetworkBehaviour
         if (!IsServer || laserDoor == null)
             return;
 
-        ulong senderId =
-            rpcParams.Receive.SenderClientId;
+        NetworkMissionState mission =
+            NetworkMissionState.Instance;
+
+        if (mission == null || !mission.IsGameplayRunning)
+            return;
 
         NetworkManager manager = NetworkManager.Singleton;
 
         if (manager == null)
             return;
 
+        ulong senderId = rpcParams.Receive.SenderClientId;
+
         if (!manager.ConnectedClients.TryGetValue(
                 senderId,
                 out NetworkClient client))
-        {
             return;
-        }
 
         NetworkObject player = client.PlayerObject;
 
         if (player == null)
             return;
 
-        // Host xác nhận khoảng cách của người gửi.
         if (!IsWithinRange(player.transform.position))
             return;
 

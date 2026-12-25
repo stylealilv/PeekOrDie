@@ -7,7 +7,12 @@ using Unity.Netcode;
 public struct MissionClockState :
     INetworkSerializable, IEquatable<MissionClockState>
 {
-    // 0 = Waiting, 1 = Running, 2 = Completed, 3 = Lost
+    // 0 = Waiting
+    // 1 = Running
+    // 2 = Completed
+    // 3 = Lost
+    // 4 = Paused
+
     public byte Phase;
     public double StartTime;
     public double Elapsed;
@@ -60,6 +65,9 @@ public class NetworkMissionState : NetworkBehaviour
     private readonly HashSet<ulong> readyClients =
         new HashSet<ulong>();
 
+    private readonly HashSet<ulong> pauseClients =
+        new HashSet<ulong>();
+
     private int lastDisplayedSecond = -1;
 
     public SecurityPuzzleState CurrentState =>
@@ -67,6 +75,9 @@ public class NetworkMissionState : NetworkBehaviour
 
     public bool IsGameplayRunning =>
         IsSpawned && clock.Value.Phase == 1;
+
+    public bool IsGameplayPaused =>
+        IsSpawned && clock.Value.Phase == 4;
 
     public bool IsClockFinished =>
         IsSpawned && clock.Value.Phase == 2;
@@ -83,13 +94,17 @@ public class NetworkMissionState : NetworkBehaviour
         {
             MissionClockState current = clock.Value;
 
-            if (current.Phase == 2 || current.Phase == 3)
+            if (current.Phase == 2 ||
+                current.Phase == 3 ||
+                current.Phase == 4)
+            {
                 return current.Elapsed;
+            }
 
             if (current.Phase != 1 || networkManager == null)
                 return 0d;
 
-            return Math.Max(
+            return current.Elapsed + Math.Max(
                 0d,
                 networkManager.ServerTime.Time - current.StartTime
             );
@@ -109,6 +124,8 @@ public class NetworkMissionState : NetworkBehaviour
         if (IsServer)
         {
             readyClients.Clear();
+            pauseClients.Clear();
+
             state.Value = (int)puzzle.CurrentState;
             clock.Value = default;
 
@@ -124,6 +141,7 @@ public class NetworkMissionState : NetworkBehaviour
         clock.OnValueChanged += OnClockChanged;
 
         lastDisplayedSecond = -1;
+
         UpdateTimerUI();
 
         StateChanged?.Invoke(CurrentState);
@@ -199,9 +217,91 @@ public class NetworkMissionState : NetworkBehaviour
         Debug.Log("[MissionClock] Bắt đầu nhiệm vụ.");
     }
 
+    // ==========================================
+    // PAUSE / RESUME MULTIPLAYER
+    // ==========================================
+
+    public bool RequestLocalPause(bool pause)
+    {
+        if (!IsSpawned || !IsClient)
+            return false;
+
+        if (clock.Value.Phase != 1 &&
+            clock.Value.Phase != 4)
+            return false;
+
+        RequestPauseRpc(pause);
+
+        return true;
+    }
+
+    [Rpc(SendTo.Server, RequireOwnership = false)]
+    private void RequestPauseRpc(
+        bool pause,
+        RpcParams rpcParams = default)
+    {
+        if (!IsServer || networkManager == null)
+            return;
+
+        if (clock.Value.Phase != 1 &&
+            clock.Value.Phase != 4)
+            return;
+
+        ulong clientId = rpcParams.Receive.SenderClientId;
+
+        if (!networkManager.ConnectedClients.ContainsKey(clientId))
+            return;
+
+        if (pause)
+            pauseClients.Add(clientId);
+        else
+            pauseClients.Remove(clientId);
+
+        RefreshPauseState();
+    }
+
+    private void RefreshPauseState()
+    {
+        if (!IsServer || networkManager == null)
+            return;
+
+        MissionClockState current = clock.Value;
+
+        // Đang chạy và có người mở Pause.
+        if (current.Phase == 1 && pauseClients.Count > 0)
+        {
+            current.Elapsed = ElapsedSeconds;
+            current.Phase = 4;
+
+            clock.Value = current;
+
+            Debug.Log(
+                "[MissionClock] PAUSED. " +
+                LevelTimer.FormatTime((float)current.Elapsed)
+            );
+
+            return;
+        }
+
+        // Tất cả đã đóng Pause.
+        if (current.Phase == 4 && pauseClients.Count == 0)
+        {
+            current.StartTime = networkManager.ServerTime.Time;
+            current.Phase = 1;
+
+            clock.Value = current;
+
+            Debug.Log("[MissionClock] RESUMED.");
+        }
+    }
+
     private void OnClientDisconnected(ulong clientId)
     {
         readyClients.Remove(clientId);
+        pauseClients.Remove(clientId);
+
+        // Tránh game bị kẹt Pause khi người chơi rời phòng.
+        RefreshPauseState();
     }
 
     // ==========================================
@@ -217,6 +317,7 @@ public class NetworkMissionState : NetworkBehaviour
             return false;
 
         state.Value = (int)puzzle.CurrentState;
+
         return true;
     }
 
@@ -237,6 +338,7 @@ public class NetworkMissionState : NetworkBehaviour
         state.Value = (int)puzzle.CurrentState;
 
         Debug.Log("[NetworkMission] Victory.");
+
         return true;
     }
 
@@ -252,6 +354,7 @@ public class NetworkMissionState : NetworkBehaviour
         FinishClock(3);
 
         Debug.Log("[NetworkMission] Game Over.");
+
         return true;
     }
 
@@ -259,12 +362,12 @@ public class NetworkMissionState : NetworkBehaviour
     {
         MissionClockState result = clock.Value;
 
-        result.Elapsed = Math.Max(
-            0d,
-            networkManager.ServerTime.Time - result.StartTime
-        );
-
+        // Bao gồm cả thời gian đã chạy trước những lần Pause.
+        result.Elapsed = ElapsedSeconds;
         result.Phase = resultPhase;
+
+        pauseClients.Clear();
+
         clock.Value = result;
     }
 
@@ -285,9 +388,12 @@ public class NetworkMissionState : NetworkBehaviour
         MissionClockState current)
     {
         lastDisplayedSecond = -1;
+
         UpdateTimerUI();
 
-        StateChanged?.Invoke(CurrentState);
+        // Pause không kích hoạt lại thông báo lấy cổ vật.
+        if (current.Phase == 2 || current.Phase == 3)
+            StateChanged?.Invoke(CurrentState);
 
         if (current.Phase == 3 && previous.Phase != 3)
             MissionLost?.Invoke();
@@ -305,6 +411,7 @@ public class NetworkMissionState : NetworkBehaviour
         }
 
         readyClients.Clear();
+        pauseClients.Clear();
 
         if (Instance == this)
             Instance = null;
