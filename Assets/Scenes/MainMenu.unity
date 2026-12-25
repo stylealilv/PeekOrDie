@@ -783,7 +783,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 4.6411743, y: 12.763977}
+  m_AnchoredPosition: {x: 4.6411133, y: 12.763977}
   m_SizeDelta: {x: 46.412, y: 58.016}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &377316162
@@ -3481,7 +3481,7 @@ MonoBehaviour:
     Prefabs:
       NetworkPrefabsLists:
       - {fileID: 11400000, guid: bb4e4ff706598f74db44753d6f307ef5, type: 2}
-    TickRate: 30
+    TickRate: 50
     ClientConnectionBufferTimeout: 10
     ConnectionApproval: 0
     ConnectionData: 
